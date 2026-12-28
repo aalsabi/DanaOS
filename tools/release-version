@@ -1,0 +1,39 @@
+#!/bin/bash
+# One version for packaging, factory recovery and the signed feed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+minimum=$(cat packaging/version)
+version=${DANA_PACKAGE_VERSION:-$minimum}
+pattern='^[0-9]+\.[0-9]+\.[0-9]+~rebuild[1-9][0-9]*$'
+[[ $minimum =~ $pattern && $version =~ $pattern ]] && dpkg --compare-versions "$version" ge "$minimum" || {
+    echo "Set a valid package version at or above $minimum" >&2
+    exit 1
+}
+if [[ -n ${1:-} ]]; then
+    dir=$(realpath "$1")
+    manifest=$dir/SHA256SUMS
+    [[ $(wc -l < "$manifest") == 9 ]] || exit 1
+    for name in libdanakit1 libdanakit-dev dana-{apps,compat,desktop,lock,login,session,shell}; do
+        file="${name}_${version}_amd64.deb"
+        pkg="$dir/$file"
+        [[ -f $pkg && ! -L $pkg && $(dpkg-deb -f "$pkg" Package) == "$name" &&
+           $(dpkg-deb -f "$pkg" Version) == "$version" && $(dpkg-deb -f "$pkg" Architecture) == amd64 ]]
+        grep -Fxq "$(sha256sum "$pkg" | cut -d' ' -f1)  ./$file" "$manifest"
+    done
+fi
+if [[ -f artifacts/repository/dists/stable/Release ]]; then
+    published=$(sed -n 's/^Version: //p' artifacts/repository/dists/stable/Release)
+    [[ $published =~ $pattern ]] && dpkg --compare-versions "$version" ge "$published" || {
+        echo "Refusing a build older than the local archive ($published)" >&2
+        exit 1
+    }
+    if [[ -n ${1:-} && $version == "$published" ]]; then
+        for deb in "$dir"/*_"$version"_amd64.deb; do
+            cmp -s "$deb" "artifacts/repository/pool/main/${deb##*/}" || {
+                echo "Published version changed, increment packaging/version first" >&2
+                exit 1
+            }
+        done
+    fi
+fi
+printf '%s\n' "$version"

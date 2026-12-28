@@ -513,6 +513,26 @@ class NativeTests : public QObject {
         applyTheme();
         QVERIFY(setup->findChild<QLineEdit *>("installSecret")->echoMode() == QLineEdit::Password);
     }
+    void arabicMenuDateAndTimeZone() {
+        prefs().remove("region");
+        prefs().remove("dateFormat");
+        prefs().setValue("arabic", true);
+        prefs().setValue("menuDate", true);
+        applyTheme();
+        auto stamp = QDateTime(QDate(2026,12,28),QTime(13,45));
+        auto text = RegionFormats().dateTime(stamp,true);
+        QVERIFY2(text.contains("الاثنين") && text.contains("ديسمبر"), qPrintable(text));
+        std::unique_ptr<Frame> w(utility(Dana::Tool::Settings,"datetime"));
+        auto zones = w->findChild<QComboBox *>("timeZone");
+        QVERIFY(zones && zones->findData("Asia/Riyadh") >= 0 && zones->count() > 100);
+        QVERIFY(w->findChild<QPushButton *>("applyTimeZone"));
+        QVERIFY(w->findChild<QPushButton *>("enableNetworkTime"));
+        prefs().setValue("region", "en_US");
+        QCOMPARE(RegionFormats().locale.language(), QLocale::English);
+        prefs().remove("region");
+        prefs().setValue("arabic", false);
+        applyTheme();
+    }
     void languageAndRegion() {
         prefs().setValue("arabic", false);
         prefs().setValue("region", "ar_SA");
@@ -1276,6 +1296,23 @@ esac
         auto json = QJsonDocument::fromJson(data.readAll()).object();
         QVERIFY(json.contains("appearance") && json.contains("language"));
         QCOMPARE(json["unrelated"].toInt(), 42);
+    }
+    void firstStoreVisit() {
+        QTemporaryDir bin;
+        QFile tool(bin.filePath("flatpak"));
+        QVERIFY(tool.open(QIODevice::WriteOnly));
+        tool.write("#!/bin/sh\ncase $1 in list|remotes) exit 0 ;; *) echo unexpected > \"$0.changed\"; exit 1 ;; esac\n");
+        tool.close();
+        QVERIFY(tool.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        auto path = qgetenv("PATH");
+        auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+        qputenv("PATH", bin.path().toUtf8());
+        std::unique_ptr<Frame> w(utility(Dana::Tool::Software, {}));
+        auto apps = w->findChild<QTreeWidget *>("softwareResults");
+        QVERIFY(apps);
+        QTRY_COMPARE(apps->topLevelItemCount(), 4);
+        QVERIFY(w->findChild<QPushButton *>("store.featured")->isChecked());
+        QVERIFY(!QFile::exists(tool.fileName() + ".changed"));
     }
     void storeTransaction() {
         QTemporaryDir bin;

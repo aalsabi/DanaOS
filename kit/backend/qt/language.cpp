@@ -361,7 +361,7 @@ void formats(Frame *owner, QVBoxLayout *page) {
         return combo;
     };
     auto region = row("region", tr2("Region", "المنطقة"));
-    region->addItem(tr2("System default", "إعداد النظام") + " · " + territoryLabel(QLocale::system()),
+    region->addItem(tr2("System default", "إعداد النظام") + " · " + territoryLabel(rtl() ? QLocale("ar_SA") : QLocale::system()),
                     "");
     // A territory has many locale variants. Keep the saved variant, including
     // old installations with a region different from the desktop language.

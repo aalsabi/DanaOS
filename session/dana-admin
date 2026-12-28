@@ -45,8 +45,13 @@ def review(text):
     return dict(count=len(items), items=items, token=digest('\n'.join(operations)))
 
 
+def debian_upgrade(*options):
+    # One solver policy for the reviewed plan, download and application.
+    return run(*APT, '--with-new-pkgs', *options, 'upgrade')
+
+
 def simulate():
-    return review(run(*APT, '-s', 'upgrade'))
+    return review(debian_upgrade('-s'))
 
 
 def upgrade(token):
@@ -57,14 +62,15 @@ def upgrade(token):
         raise ValueError('changed')
     power_check()
     phase('download')
-    run(*APT, '-y', '--download-only', 'upgrade')
+    debian_upgrade('-y', '--download-only')
     if simulate()['token'] != token:
         raise ValueError('changed')
     phase('apply')
-    run(*APT, '-y', '--no-download', '-o', 'Dpkg::Options::=--force-confold', 'upgrade')
+    debian_upgrade('-y', '--no-download', '-o', 'Dpkg::Options::=--force-confold')
     if run('dpkg', '--audit').strip():
         raise ValueError('audit')
-    phase('restart' if Path('/run/reboot-required').exists() else 'updated')
+    kernel = any(row.startswith('linux-image-') for row in preview['items'])
+    phase('restart' if kernel or Path('/run/reboot-required').exists() else 'updated')
 
 
 def read_value(path):
@@ -164,7 +170,6 @@ PACKAGES = ('dana-apps','dana-compat','dana-desktop','dana-lock','dana-login',
             'dana-session','dana-shell','libdanakit1','libdanakit-dev')
 STATE = Path('/var/lib/dana-updates')
 FACTORY = Path('/usr/share/danaos/factory')
-BASELINE = '1.0.0~rebuild1'
 TIMER = 'dana-update.timer'
 
 
@@ -174,8 +179,18 @@ def release_id(v):
     return v
 
 
+def factory_version(folder):
+    # Keep recovery working on older installations after dana-admin is upgraded.
+    names = [line.partition('  ./')[2] for line in read_value(folder/'SHA256SUMS').splitlines()]
+    version = next((n.removeprefix('dana-apps_').removesuffix('_amd64.deb')
+                    for n in names if n.startswith('dana-apps_')), '')
+    if len(names) != len(PACKAGES) or set(names) != set(files_for(version)):
+        raise ValueError('checkpoint')
+    return release_id(version)
+
+
 def set_path(v):
-    return FACTORY if release_id(v) == BASELINE else STATE/release_id(v)
+    return FACTORY if release_id(v) == factory_version(FACTORY) else STATE/v
 
 
 def installed():
@@ -297,7 +312,13 @@ def fetch_set(old):
     new = sums[PACKAGES[0]][0]
     if new == old:
         return old
-    run('dpkg','--compare-versions',new,'gt',old)
+    try:
+        run('dpkg','--compare-versions',new,'gt',old)
+    except subprocess.CalledProcessError as error:
+        if error.returncode == 1:
+            # A development image can be newer than the public channel.
+            return old
+        raise
     target = set_path(new)
     expected = ''.join(sums[pkg][1]+'  ./'+name+'\n' for pkg,name in zip(PACKAGES,files_for(new)))
     if not target.exists():
@@ -967,8 +988,34 @@ def write_table(dev,plan,ptype,erase):
               f'{length}type={ptype}\n'))
 
 
-def deploy(entry,user,secret,arabic,values,phrase,recovery,stack):
+def check_zone(zone, root=Path('/')):
+    if not isinstance(zone,str) or zone in ('localtime','posixrules') or not re.fullmatch(r'[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+)*',zone):
+        raise ValueError('timezone')
+    zones = (root/'usr/share/zoneinfo').resolve()
+    path = (zones/zone).resolve()
+    if not path.is_relative_to(zones) or not path.is_file():
+        raise ValueError('timezone')
+    with path.open('rb') as data:
+        if data.read(4) != b'TZif':
+            raise ValueError('timezone')
+    return zone
+
+
+def install_zone(target,zone):
+    check_zone(zone,target)
+    localtime=target/'etc/localtime'
+    localtime.unlink(missing_ok=True)
+    localtime.symlink_to('/usr/share/zoneinfo/'+zone)
+    name=target/'etc/timezone'
+    name.unlink(missing_ok=True)
+    name.write_text(zone+'\n')
+
+
+def deploy(entry,user,secret,arabic,values,phrase,recovery,stack,zone=None):
     validate(user,secret)
+    if zone is None:
+        zone = 'Asia/Riyadh' if arabic else 'Etc/UTC'
+    check_zone(zone,LIVE)
     name, size = entry['name'], entry['size']
     plan = layout(size,values,phrase)
     check_keys(phrase,recovery,secret)
@@ -992,7 +1039,9 @@ def deploy(entry,user,secret,arabic,values,phrase,recovery,stack):
             raise ValueError('prompt')
     power_check()
     check_medium(MEDIA)
-    verified_set(LIVE/'usr/share/danaos/factory',BASELINE)
+    factory = LIVE/'usr/share/danaos/factory'
+    baseline = factory_version(factory)
+    verified_set(factory,baseline)
     inventory_report = diagnostic()
     inventory_report['mode'] = 'alongside' if other else 'erase' if erase else 'empty'
     power_check()
@@ -1076,8 +1125,12 @@ def deploy(entry,user,secret,arabic,values,phrase,recovery,stack):
         (target/'etc/hostname').write_text('danaos\n')
         (target/'etc/hosts').write_text('127.0.0.1 localhost\n127.0.1.1 danaos\n::1 localhost ip6-localhost\n')
         (target/'etc/machine-id').write_text('')
+        install_zone(target,zone)
+        inventory_report['timezone'] = zone
         (target/'etc/apt/sources.list').write_text('')
         shutil.copyfile('/usr/share/danaos/updates.sources',target/'etc/apt/sources.list.d/debian.sources')
+        # The live hardware profile adds a temporary, now duplicate, entry.
+        (target/'etc/apt/sources.list.d/dana-kernel.list').unlink(missing_ok=True)
         if arabic:
             (target/'etc/danaos').mkdir(exist_ok=True)
             (target/'etc/danaos/greeter-ar').touch()
@@ -1117,7 +1170,7 @@ def deploy(entry,user,secret,arabic,values,phrase,recovery,stack):
         grub=(target/'boot/grub/grub.cfg').read_text()
         if (other and 'dana-previous' not in grub) or (themed and '--class dana-start' not in grub):
             raise ValueError('verify')
-        verified_set(target/'usr/share/danaos/factory',BASELINE)
+        verified_set(target/'usr/share/danaos/factory',baseline)
         if other:
             original = prior_loader(entry['esp'])
             if any(entry[key]!=value for key,value in original.items()):
@@ -1254,7 +1307,7 @@ def main():
             entry=install_target(form)
             with ExitStack() as stack:
                 deploy(entry,user,secret,form.get('arabic') is True,form.get('layout',{}),
-                       form.get('passphrase',''),form.get('recovery',''),stack)
+                       form.get('passphrase',''),form.get('recovery',''),stack,form.get('timezone'))
     else:
         raise ValueError('usage')
 

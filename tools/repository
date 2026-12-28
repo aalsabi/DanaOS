@@ -4,6 +4,7 @@ set -euo pipefail
 umask 022
 [[ $# == 3 ]] || { echo "usage: tools/repository DEBS NEW-DIRECTORY SIGNING-FINGERPRINT" >&2; exit 2; }
 src=$(realpath "$1")
+"$(dirname "$0")/release-version" "$src" >/dev/null
 out=$(realpath -m "$2")
 fpr=$3
 [[ $fpr =~ ^[0-9A-F]{40}$ && ! -e "$out" && ! -L "$out" ]]

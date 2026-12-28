@@ -18,7 +18,8 @@ debs = sorted((config/'packages.chroot').glob('*.deb'))
 assert len(debs) == 11
 assert (config/"packages.chroot/dana-text-data_1.0_amd64.deb").is_file()
 assert (config/"packages.chroot/rclone-v1.76.1-linux-amd64.deb").is_file()
-assert {"tesseract-ocr-ara","tesseract-ocr-eng","python3-sentencepiece","firefox-esr-l10n-ar","gparted", "mtools", "wpasupplicant", "iw", "rfkill", "firmware-iwlwifi", 'firmware-amd-graphics', 'firmware-atheros', 'firmware-brcm80211', 'firmware-intel-graphics', 'firmware-intel-sound', 'firmware-mediatek', 'firmware-nvidia-graphics', 'firmware-realtek', 'firmware-sof-signed', "user-setup", "systemd-resolved", "libnss-resolve", "xfonts-base", "at-spi2-core",
+assert {"systemd-timesyncd", "tzdata", "unattended-upgrades", "cups", "cups-client",
+        "system-config-printer", "orca", "speech-dispatcher-espeak-ng", "tesseract-ocr-ara","tesseract-ocr-eng","python3-sentencepiece","firefox-esr-l10n-ar","gparted", "mtools", "wpasupplicant", "iw", "rfkill", "firmware-iwlwifi", 'firmware-amd-graphics', 'firmware-atheros', 'firmware-brcm80211', 'firmware-intel-graphics', 'firmware-intel-sound', 'firmware-mediatek', 'firmware-nvidia-graphics', 'firmware-realtek', 'firmware-sof-signed', "user-setup", "systemd-resolved", "libnss-resolve", "xfonts-base", "at-spi2-core",
         "dosfstools", "exfatprogs", "ntfs-3g", "xfsprogs", "btrfs-progs", "f2fs-tools",
         "libdbusmenu-glib4","firefox-esr","python3","xdg-utils","nilfs-tools", "udftools", "pipewire-audio", "libspa-0.2-bluetooth", "bluez"} <= set(
     (config/"package-lists/live.list.chroot").read_text().split())

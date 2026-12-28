@@ -8,6 +8,8 @@
 
 <a href="https://aalsabi.github.io/DanaOS/"><img src="website/img/files-ar.png" width="800" alt="نافذة الملفات العربية في دانة"></a>
 
+<img width="54" src="website/img/Apps.png" alt="التطبيقات"> <img width="54" src="website/img/Delver.png" alt="الملفات"> <img width="54" src="website/img/Software.png" alt="المتجر"> <img width="54" src="website/img/Settings.png" alt="الإعدادات"> <img width="54" src="website/img/Disks.png" alt="الأقراص"> <img width="54" src="website/img/Capture.png" alt="الالتقاط"> <img width="54" src="website/img/Notes.png" alt="الملاحظات"> <img width="54" src="website/img/Preview.png" alt="المعاينة">
+
 </div>
 
 تجمع دانة بين مشغّل التطبيقات والملفات وإعدادات النظام وشريط القوائم والدوك في جلسة واحدة على Wayland. تقدر تختار لغة الواجهة وتضبط تنسيق التاريخ والأرقام، أو تستخدم أدوات التقاط الشاشة وقراءة النصوص وترجمتها عند توفر بيانات اللغة.
@@ -38,3 +40,5 @@ cd DanaOS
 يبني المشروع مكتبة DanaKit من المصدر. يحتاج مشغّل التطبيقات أيضًا إلى ثلاثة ملفات تشغيل من حزم سابقة. يجلبها [مساعد البناء](tools/prepare-sdk) ويتحقق منها داخل مجلد المشروع.
 
 [نتائج الاختبارات وحدودها](STATUS.md) · [المصادر والحقوق](docs/credits.md) · [الإبلاغ عن مشكلة](https://github.com/aalsabi/DanaOS/issues)
+
+كود دانة الأصلي مرخّص بموجب [GPLv3](LICENSE). راجع [حقوق المكوّنات الخارجية](docs/credits.md).

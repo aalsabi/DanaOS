@@ -1,9 +1,29 @@
 #include "region.hpp"
 namespace DK {
+QComboBox *timeZoneSelector(const QString &initial) {
+    auto list = new QComboBox;
+    list->setObjectName("timeZone");
+    list->setAccessibleName(tr2("Time zone", "المنطقة الزمنية"));
+    list->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    list->setMinimumContentsLength(18);
+    list->setMaxVisibleItems(12);
+    list->addItem(tr2("Riyadh · Asia/Riyadh", "الرياض · Asia/Riyadh"), "Asia/Riyadh");
+    list->addItem(tr2("Universal time · UTC", "التوقيت العالمي · UTC"), "Etc/UTC");
+    for (auto raw : QTimeZone::availableTimeZoneIds()) {
+        if (!raw.contains('/') || raw == "Asia/Riyadh" || raw == "Etc/UTC")
+            continue;
+        auto id = QString::fromUtf8(raw);
+        list->addItem(id, id);
+    }
+    int row = list->findData(initial);
+    list->setCurrentIndex(row < 0 ? 1 : row);
+    return list;
+}
+
 RegionFormats::RegionFormats() {
     auto cfg = prefs();
     QString name = cfg.value("region").toString();
-    locale = name.isEmpty() ? QLocale::system() : QLocale(name);
+    locale = name.isEmpty() ? (rtl() ? QLocale("ar_SA") : QLocale::system()) : QLocale(name);
     if (locale.language() == QLocale::C)
         locale = QLocale("en_US");
     auto value = [&](QString key) { return cfg.value(key).toString(); };

@@ -92,3 +92,14 @@ diffutils
 python3-dbus
 python3-gi
 e2fsprogs
+tzdata
+systemd-timesyncd
+unattended-upgrades
+cups
+cups-client
+cups-filters
+system-config-printer
+orca
+speech-dispatcher
+speech-dispatcher-espeak-ng
+espeak-ng

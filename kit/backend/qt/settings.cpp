@@ -703,6 +703,16 @@ Frame *settings(QString page) {
                    new Preference(tr2("Sync every 10 minutes", "المزامنة كل ١٠ دقائق")));
     links(general, {"system", "updates", "storage"});
     links(general, {"login", "language", "datetime", "backup"});
+    auto printers = panel(general);
+    auto printerStatus = label("");
+    printers->addWidget(printerStatus);
+    push(printers, tr2("Printers and print queues", "الطابعات وقوائم الطباعة"), [=] {
+        if (!QProcess::startDetached("system-config-printer", QStringList{}))
+            printerStatus->setText(tr2("Printer settings are unavailable.", "إعدادات الطابعات غير متوفرة."));
+    })->setObjectName("managePrinters");
+    push(printers, tr2("Check printer status", "فحص حالة الطابعات"), [=] {
+        run(w,"lpstat",{"-p","-d"},printerStatus);
+    });
     links(general, {"devices", "welcome"});
     auto stack = nav->stack;
     auto toggle = [](QBoxLayout *v, QString key, QString title, bool defaultValue = false) {
@@ -878,6 +888,23 @@ Frame *settings(QString page) {
 
     scale->setValue(qRound(prefs().value("textScale", 1.).toDouble() * 100));
     settingRow(group(section["access"]), tr2("Text size", "حجم النص"), scale);
+    auto reader = panel(section["access"]);
+    auto readerStatus = label("");
+    reader->addWidget(readerStatus);
+    auto setReader = [=](bool enable) {
+        if (enable && QStandardPaths::findExecutable("orca").isEmpty()) {
+            readerStatus->setText(tr2("Orca is unavailable.", "قارئ الشاشة غير متوفر."));
+            return;
+        }
+        run(w, "systemctl", {"--user", enable ? "enable" : "disable", "--now",
+                             "dana-reader.service"}, readerStatus);
+    };
+    push(reader, tr2("Enable screen reader", "تفعيل قارئ الشاشة"), [=] {
+        setReader(true);
+    })->setObjectName("readerOn");
+    push(reader, tr2("Disable screen reader", "إيقاف قارئ الشاشة"), [=] {
+        setReader(false);
+    })->setObjectName("readerOff");
     links(section["access"], {"appearance", "displays"});
     QObject::connect(scale, &QSpinBox::valueChanged, w, [=](int value) {
         prefs().setValue("textScale", value / 100.);
@@ -1505,7 +1532,31 @@ Frame *settings(QString page) {
     tick();
     auto stamp = label("");
     time->addWidget(stamp);
-    push(time, tr2("Time zone and synchronization", "المنطقة الزمنية والمزامنة"),
+    auto zone = timeZoneSelector(QString::fromUtf8(QTimeZone::systemTimeZoneId()));
+    time->addWidget(zone);
+    auto setClock = [=](QStringList args) {
+        run(w, "timedatectl", args, stamp, [=](bool ok, QString message) {
+            if (ok) {
+                tick();
+                stamp->setText(tr2("Time settings updated.", "تم تحديث إعدادات الوقت."));
+            } else {
+                stamp->setText(tr2("Time settings could not be changed.", "تعذّر تغيير إعدادات الوقت.") +
+                               "\n" + message);
+            }
+        });
+    };
+    push(time, tr2("Apply time zone", "تطبيق المنطقة الزمنية"), [=] {
+        setClock({"set-timezone", zone->currentData().toString()});
+    })->setObjectName("applyTimeZone");
+    auto sync = new QHBoxLayout;
+    time->addLayout(sync);
+    push(sync, tr2("Enable network time", "تفعيل المزامنة"), [=] {
+        setClock({"set-ntp", "true"});
+    })->setObjectName("enableNetworkTime");
+    push(sync, tr2("Disable network time", "إيقاف المزامنة"), [=] {
+        setClock({"set-ntp", "false"});
+    });
+    push(time, tr2("Check synchronization", "فحص المزامنة"),
          [=] { run(w, "timedatectl", {"status"}, stamp); });
     auto menu = group(section["menubar"]);
     toggle(menu, "menuSearch", tr2("Show Search", "إظهار البحث"), true);

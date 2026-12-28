@@ -1,0 +1,13 @@
+[Unit]
+Description=DanaOS screen reader
+PartOf=dana-session.target
+ConditionPathIsExecutable=/usr/bin/orca
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/orca --replace
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=dana-session.target

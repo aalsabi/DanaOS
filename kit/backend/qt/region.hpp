@@ -18,6 +18,7 @@ struct RegionFormats {
     QString degrees(double celsius) const;
     QString length(double millimeters) const;
 };
+QComboBox *timeZoneSelector(const QString &initial);
 QString territoryLabel(const QLocale &locale);
 void languagePanel(Frame *owner, QVBoxLayout *page);
 } // namespace DK

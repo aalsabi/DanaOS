@@ -25,6 +25,7 @@ tools/prepare-sdk --check
 sha256sum --quiet -c recovery/SHA256SUMS
 base=$PWD
 debs=artifacts/debs
+version=$(tools/release-version "$debs")
 (cd "$debs"; sha256sum -c SHA256SUMS)
 mkdir -p .work artifacts/image
 workspace=$(mktemp -d "$base/.work/live.XXXXXX")
@@ -38,12 +39,12 @@ lb config --mode debian --distribution trixie --architecture amd64 --binary-imag
 fi
 mkdir -p config/{package-lists,packages.chroot,includes.chroot/usr/src,includes.binary/source,hooks/live}
  for package in libdanakit1 libdanakit-dev dana-{apps,compat,desktop,lock,login,session,shell}; do
-  file="${package}_1.0.0~rebuild1_amd64.deb"
+  file="${package}_${version}_amd64.deb"
   grep -Fxq "$(sha256sum "$base/$debs/$file" | cut -d' ' -f1)  ./$file" "$base/$debs/SHA256SUMS"
   cp "$base/$debs/$file" config/packages.chroot/
  done
  mkdir -p config/includes.chroot/usr/share/danaos/factory
- cp config/packages.chroot/*_1.0.0~rebuild1_amd64.deb config/includes.chroot/usr/share/danaos/factory/
+ cp config/packages.chroot/*_"${version}"_amd64.deb config/includes.chroot/usr/share/danaos/factory/
  (cd config/includes.chroot/usr/share/danaos/factory;sha256sum ./*.deb >SHA256SUMS)
  if [[ -d "$base/artifacts/repository" ]];then
    "$base/tools/include-repository" config/includes.chroot
@@ -73,7 +74,7 @@ cp "$base/image/0900-dana.hook.chroot" config/hooks/live/
 # Keep sources on both the installation medium and the installed root.
 src=danaos-1.0.0-$profile-project.tar.gz
 resources=(recovery)
-tar -czf "config/includes.binary/source/$src" -C "$base" --exclude-vcs CMakeLists.txt CMakePresets.json README.md STATUS.md apps cmake compat docs examples image integrations kit lock login packaging session shell tests tools "${resources[@]}"
+tar -czf "config/includes.binary/source/$src" -C "$base" --exclude-vcs CMakeLists.txt CMakePresets.json LICENSE README.md README.en.md STATUS.md apps cmake compat docs examples image integrations kit lock login packaging session shell tests tools "${resources[@]}"
 cp "config/includes.binary/source/$src" config/includes.chroot/usr/src/
 (cd config/includes.binary/source && sha256sum "$src" >SHA256SUMS)
 if [[ ${1:-} == --prepare-only ]]; then echo "Offline staging complete. No live-build commands ran."; exit; fi

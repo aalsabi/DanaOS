@@ -2,7 +2,13 @@
 
 The DanaOS implementation, QPainter landscape and application glyphs in this tree were written for this reconstruction. The visual reference is the project owner's earlier DanaOS test imagery. The website uses DanaOS test screenshots, app icons and wallpapers from the project. The original chat attachments, reference screenshots, personal data, credentials and previous codebases are excluded.
 
-The owner has not selected a source license for this reconstruction. The public source includes no blanket grant of redistribution rights. Third-party components retain their own terms. See the notices in recovery/packages and session/wayfire.
+## License · الترخيص
+
+Copyright © 2026 DanaOS Project. SPDX-License-Identifier `GPL-3.0-only`.
+
+The project owner licenses the original DanaOS code under the GNU General Public License version 3 only. See [LICENSE](../LICENSE) for the complete terms, including the source obligations on distribution and the disclaimer of warranty. Third-party code, packages, firmware, fonts, artwork, marks and recovered runtime components retain their own terms. Consult the component notices in recovery/packages and session/wayfire.
+
+كود دانة الأصلي المملوك للمشروع مرخّص بموجب الإصدار الثالث فقط من رخصة غنو العمومية. عند توزيع نسخ معدّلة التزم بشروط الرخصة، ومنها إتاحة المصدر المقابل. المكونات الخارجية والبرامج الثابتة والخطوط والرسومات والعلامات التجارية وملفات التشغيل المستردّة تخضع لشروط أصحابها.
 
 Builds dynamically use Qt 6 (Qt Project and contributors, LGPL-3.0 option for these modules), LayerShellQt (KDE contributors, LGPL options), Wayfire and wlroots (MIT), JsonCpp (MIT). The build uses Debian-provided tools. Session services include greetd, swaylock and optionally Flatpak. Package copyright files and complete terms are distributed by Debian under /usr/share/doc/<package>/copyright. Inter and Noto fonts are loaded at runtime from the system. No Apple binaries, fonts or wallpaper files are included.
 

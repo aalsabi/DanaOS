@@ -49,7 +49,7 @@ install(DIRECTORY "${original}/libdanakit1/usr/share/danaos/i18n" DESTINATION sh
 install(FILES "${original}/dana-login/usr/lib/tmpfiles.d/dana-login.conf" DESTINATION lib/tmpfiles.d COMPONENT login)
 install(FILES session/dana-session.xml DESTINATION share/wayfire/metadata COMPONENT session)
 install(FILES session/services/dana-agent.service session/services/dana-session.target
-              session/services/dana-idle.service DESTINATION lib/systemd/user COMPONENT session)
+              session/services/dana-idle.service session/services/dana-reader.service DESTINATION lib/systemd/user COMPONENT session)
 
 install(FILES session/display-env DESTINATION lib/danaos COMPONENT session)
 install(PROGRAMS session/dana-chromium session/dana-cloud session/dana-display session/dana-flat-style DESTINATION libexec/danaos COMPONENT session)

@@ -166,7 +166,10 @@ with tempfile.TemporaryDirectory() as tmp:
     print("PASS: live, install, rescue, login guard, packages and matching project archives")
     if args.against_debs:
         root = Path(tmp) / "packages"
-        debs = sorted(args.against_debs.glob("*~rebuild1_amd64.deb"))
+        debs = [args.against_debs / line.split('  ./',1)[1]
+                for line in (args.against_debs / "SHA256SUMS").read_text().splitlines()
+                if re.fullmatch(r'[0-9a-f]{64}  \./[a-z0-9-]+_[0-9.]+~rebuild[0-9]+_amd64\.deb',line)]
+        require(len({p.name.split('_')[1] for p in debs}) == 1, "mixed factory versions")
         require(len(debs) == 9, "expected nine rebuilt packages")
         subprocess.run(["sha256sum", "--check", "--quiet", "SHA256SUMS"],
                        cwd=args.against_debs, check=True)

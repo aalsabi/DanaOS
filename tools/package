@@ -4,9 +4,8 @@ umask 022
 cd "$(dirname "$0")/.."
 if [[ ${1:-} == --help ]];then echo 'tools/package   Build and verify Debian 13 amd64 packages under artifacts/debs';exit;fi
 [[ $# == 0 ]] || exit 2
+version=$(tools/release-version)
 tools/build
-version=${DANA_PACKAGE_VERSION:-1.0.0~rebuild1}
-[[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+~rebuild[0-9]+$ ]]
 out=${DANA_PACKAGE_OUT:-artifacts/debs}
 arch=$(dpkg --print-architecture)
 [[ $arch == amd64 ]] || { echo 'The package set currently targets amd64.' >&2;exit 1; }
@@ -43,6 +42,7 @@ pkg(){
    echo /etc/chromium.d/dana-frame >>"$dir/DEBIAN/conffiles"
  fi
  install -m644 docs/credits.md "$dir/usr/share/doc/$name/copyright"
+ install -m644 LICENSE "$dir/usr/share/doc/$name/LICENSE"
  cat >"$dir/DEBIAN/control" <<EOF
 Package: $name
 Version: $version
@@ -70,3 +70,4 @@ pkg login dana-login "$kit, libqt6widgets6, libqt6gui6, qt6-wayland, wayfire (>=
 pkg session dana-session "kmod, libpangocairo-1.0-0, libpango-1.0-0, libcairo2, libgles2, gsettings-desktop-schemas, libglib2.0-bin, python3, rclone, xdg-utils, pkexec, adduser, passwd, wlr-randr, polkitd, libpolkit-agent-1-0, libpolkit-gobject-1-0, swayidle, xdg-user-dirs, xdg-desktop-portal-wlr, wayfire (>= 0.9), wayfire (<< 0.10), wayfire-plugin-winshadows, libjsoncpp26, libwlroots-0.18, libwf-config1, dbus-user-session, dbus-bin, dbus-daemon, libwayland-server0, dana-shell, dana-apps, dana-lock, xwayland, foot" "Wayfire session and compositor module"
 pkg all dana-desktop "dana-session (= $version), dana-login (= $version), fonts-noto-core, fonts-inter" "DanaOS desktop metapackage"
 (cd "$out" && sha256sum ./*_"$version"_*.deb >SHA256SUMS && sha256sum -c SHA256SUMS)
+tools/release-version "$out"

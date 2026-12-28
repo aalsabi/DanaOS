@@ -2,7 +2,11 @@
 
 [English](#en) · [العربية](README.md) · [الموقع](https://aalsabi.github.io/DanaOS/)
 
-## ما الذي اختُبر؟
+## دانة 28.6
+
+نجحت مجموعات الاختبار الـ25. أقلعت الصورة الجديدة عبر UEFI وثُبّتت على قرص افتراضي، وتأكد الإقلاع بنواة أمان جرى تنزيلها من الإنترنت في تجربة منفصلة. ما زالت النسخة للتطوير بمفتاح توقيع تجريبي. [نتائج 28.6 وحدود الاختبار](docs/READINESS.md) · [سجل التحقق](docs/results/28.6.txt)
+
+## ما الذي اختُبر في 28.5؟
 
 نسخة التطوير `2026.12.28.5` تستهدف دبيان 13 على أجهزة `amd64`. أُعيد بناء نسخة من الملفات المعدّة للنشر، ونجحت **الاختبارات الآلية الـ24 كلها** وتكوّنت تسع حزم محلية. تغطي [الاختبارات](tests/) عناصر الواجهة وإطارات النوافذ والقفل والشاشات وإدارة الأقراص والتكامل مع التطبيقات. تستخدم اختبارات السحابة مجلدات مؤقتة تحاكي الحسابات.
 
@@ -16,7 +20,11 @@
 
 <a id="en"></a>
 
-## What was tested?
+## DanaOS 28.6
+
+All 25 groups passed. We booted the new image via UEFI, installed it on a virtual disk and separately booted an online kernel update. This development build still uses a test key. [Results and limitations](docs/READINESS.md#en) · [Verification log](docs/results/28.6.txt)
+
+## Earlier checks on 28.5
 
 Development build `2026.12.28.5` targets Debian 13 on amd64. A clean copy of the public build inputs passed **all 24 automated tests** and produced nine local packages. The [suite](tests/) covers UI behavior, window frames, locking, displays, disk management and app integration. Cloud tests use temporary local fixtures. They do not establish live provider access.
 

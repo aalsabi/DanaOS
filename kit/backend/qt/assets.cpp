@@ -148,29 +148,15 @@ QIcon styledGlyph(const QString &name, int size, const QString &style, QColor ac
     tile.cubicTo(7, 62.5, 1.5, 59, 1.5, 32);
     tile.cubicTo(1.5, 5, 7, 1.5, 32, 1.5);
     tile.closeSubpath();
-    static const QMap<QString, QColor> colors{
-        {"Delver", "#136fef"},   {"Apps", "#5137bc"},    {"Notes", "#ecaa22"},
-        {"Settings", "#8795ac"}, {"Capture", "#22243b"}, {"Software", "#015ded"},
-        {"Preview", "#018ab1"},  {"Disks", "#52637e"},   {"Trash", "#b8c1ce"}};
-    auto hue = colors.value(name, accent);
+    static const QMap<QString, QPair<QColor, QColor>> colors{
+        {"Delver", {"#298de2", "#123780"}}, {"Apps", {"#12c4c0", "#1849ac"}},
+        {"Notes", {"#ffbc67", "#d14d31"}}, {"Settings", {"#657db2", "#202a58"}},
+        {"Capture", {"#ff7878", "#a12e74"}}, {"Software", {"#27ccb9", "#07676e"}},
+        {"Preview", {"#ab8cff", "#503c9b"}}, {"Disks", {"#358ca7", "#183665"}},
+        {"Trash", {"#f0f6ff", "#8093a9"}}};
     if (!folder) {
-        QColor top = hue.lighter(155), bottom = hue.darker(112);
-        if (name.startsWith("Terminal")) {
-            top = QColor("#66758c");
-            bottom = QColor("#191f2c");
-        }
-        if (name == "Settings" || name == "Trash" || name == "Disks")
-            top = QColor("#f0f6ff");
-        if (name == "Apps")
-            top = QColor("#328fff");
-        if (name == "Preview")
-            top = QColor("#4ae0d5");
-        if (name == "Notes")
-            top = QColor("#ffdf46");
-        if (name == "Software")
-            top = QColor("#18ceff");
-        if (name == "Delver")
-            top = QColor("#19caff");
+        auto tones = colors.value(name, {QColor("#66758c"), QColor("#191f2c")});
+        QColor top = tones.first, bottom = tones.second;
         if (darkTile || colored) {
             top = colored ? accent.darker(200) : QColor("#464d60");
             bottom = QColor("#101321");
@@ -185,6 +171,47 @@ QIcon styledGlyph(const QString &name, int size, const QString &style, QColor ac
         shine.setColorAt(1, Qt::transparent);
         p.fillPath(tile, shine);
         p.setClipPath(tile);
+    }
+    // Dana's pearl and tidal curves share a 64-unit grid across the dock,
+    // launcher and exported package icons.
+    auto pearl = [&](qreal x, qreal y, qreal r) {
+        disc(x, y + .13 * r, r * 1.05, QColor(5, 34, 76, 56));
+        QRadialGradient nacre(x - r * .34, y - r * .46, 1.58 * r);
+        nacre.setColorAt(0, Qt::white);
+        nacre.setColorAt(.32, pick("#fffaf2"));
+        nacre.setColorAt(.56, pick("#e2faff"));
+        nacre.setColorAt(.79, pick("#b0c9ea"));
+        nacre.setColorAt(.94, pick("#ead9fd"));
+        nacre.setColorAt(1, white);
+        disc(x, y, r, nacre);
+        pen(QColor(255, 255, 255, 160), qMax(.45, r * .07));
+        p.drawEllipse(QPointF(x, y), r, r);
+    };
+    auto wave = [&](qreal y, QColor color) {
+        QPainterPath path;
+        path.moveTo(-1, y);
+        path.cubicTo(21, y - 19, 40, y + 11, 65, y - 11);
+        path.lineTo(65, 66);
+        path.lineTo(-1, 66);
+        path.closeSubpath();
+        p.fillPath(path, color);
+    };
+    auto star = [&](qreal x, qreal y, qreal r) {
+        p.save();
+        p.translate(x, y);
+        p.scale(r, r);
+        QPainterPath shine;
+        shine.moveTo(0, -1);
+        shine.quadTo(.11, -.11, 1, 0);
+        shine.quadTo(.11, .11, 0, 1);
+        shine.quadTo(-.11, .11, -1, 0);
+        shine.quadTo(-.11, -.11, 0, -1);
+        p.fillPath(shine, white);
+        p.restore();
+    };
+    if (colors.contains(name) && name != "Trash") {
+        wave(51, QColor(14, 25, 89, 37));
+        wave(57, QColor(255, 255, 255, 38));
     }
     if (folder) {
         QColor tone = accent;
@@ -243,24 +270,34 @@ QIcon styledGlyph(const QString &name, int size, const QString &style, QColor ac
         p.end();
         return QIcon(pm);
     } else if (name == "Delver") {
-        QPainterPath face;
-        face.moveTo(40, -1);
-        face.cubicTo(34, 9, 29, 23, 28, 35);
-        face.quadTo(28, 37, 30, 37);
-        face.lineTo(36, 37);
-        face.cubicTo(35, 48, 37, 58, 40, 65);
-        face.lineTo(65, 65);
-        face.lineTo(65, -1);
-        face.closeSubpath();
-        p.fillPath(face, grad(white, pick("#d6ecff")));
-        p.strokePath(face, QPen(QColor(33, 68, 125, 70), 1));
-        for (int x : {18, 46})
-            rect(x - 1.6, 18, 3.2, 9, 1.6, ink);
-        QPainterPath smile;
-        smile.moveTo(13, 40);
-        smile.cubicTo(22, 50, 42, 50, 51, 40);
-        pen(ink, 2.65);
-        p.drawPath(smile);
+        QPainterPath flap;
+        flap.moveTo(8, 44);
+        flap.lineTo(8, 19);
+        flap.quadTo(8, 13, 14, 13);
+        flap.lineTo(24, 13);
+        flap.cubicTo(28, 13, 29, 19, 34, 19);
+        flap.lineTo(50, 19);
+        flap.quadTo(56, 19, 56, 25);
+        flap.lineTo(56, 44);
+        p.fillPath(flap, grad(pick("#ffdc88"), pick("#e6854e"), 14, 42));
+        rect(11, 22, 42, 24, 4, pick("#c6eafd"));
+        rect(12, 25, 40, 22, 3, white);
+        QPainterPath cover;
+        cover.moveTo(8, 30);
+        cover.cubicTo(25, 24, 33, 39, 56, 27);
+        cover.lineTo(56, 45);
+        cover.quadTo(56, 52, 49, 52);
+        cover.lineTo(15, 52);
+        cover.quadTo(8, 52, 8, 45);
+        cover.closeSubpath();
+        p.fillPath(cover.translated(0, 2), QColor(9, 35, 88, 80));
+        p.fillPath(cover, grad(pick("#92fff3"), pick("#18bccb"), 27, 52));
+        p.save();
+        p.setClipPath(cover);
+        wave(49, pick("#0a91a5"));
+        p.restore();
+        pearl(39, 39, 6.5);
+        star(47.5, 31, 3.7);
     } else if (name.startsWith("Terminal")) {
         rect(7, 9, 50, 46, 10, grad(pick("#b9c1d5"), pick("#747d90"), 9, 55));
         rect(8, 10, 48, 44, 9, grad(pick("#303446"), pick("#060814"), 10, 54));
@@ -278,106 +315,114 @@ QIcon styledGlyph(const QString &name, int size, const QString &style, QColor ac
             p.drawLine(40, 51, 49, 42);
         }
     } else if (name == "Apps") {
-        static const char *swatches[] = {"#ff696e", "#ffcf52", "#58df90", "#5edafa", "#f9fcfe",
-                                         "#ef7bce", "#e4a7ff", "#8fb0ff", "#67e0dd"};
-        for (int i = 0; i < 9; ++i) {
-            int x = 12 + i % 3 * 14, y = 12 + i / 3 * 14;
-            auto tone = pick(swatches[i]);
-            rect(x, y + 1, 12, 12, 3.8, QColor(15, 18, 65, 65));
-            rect(x, y, 12, 12, 3.8, grad(tone.lighter(114), tone, y, y + 12));
-            rect(x + 2, y + .6, 8, 1, 1, QColor(255, 255, 255, 149));
-        }
-    } else if (name == "Notes") {
-        rect(0, 0, 64, 20, 0, grad(pick("#ffe966"), pick("#ffbd08"), 1, 20));
-        rect(0, 19, 64, 46, 0, grad(white, pick("#edeff3"), 19, 63));
-        rect(0, 19, 64, 4, 0, grad(QColor(125, 75, 30, 52), Qt::transparent, 19, 23));
-        for (int x = 4; x < 62; x += 4)
-            rect(x, 23, 2.4, 1.1, .55, pick("#b0b6be"));
-        for (int y : {31, 41, 51, 61})
-            rect(0, y, 64, 1.05, 0, pick("#cdd2dc"));
-    } else if (name == "Settings") {
-        disc(32, 32, 26, grad(pick("#677283"), white));
-        disc(32, 32, 24.6, grad(pick("#171b23"), pick("#445064")));
-        QConicalGradient metal(32, 32, 30);
-        for (int i = 0; i <= 8; ++i)
-            metal.setColorAt(i * .125, i % 2 ? white : pick("#99a5b6"));
-        p.save();
-        p.translate(32, 32);
-        for (int i = 0; i < 24; ++i) {
-            rect(-1.5, -22.5, 3, 6.4, .7, grad(white, pick("#95a1b2"), -23, -16));
-            p.rotate(15);
-        }
-        p.restore();
-        disc(32, 32, 18.4, metal);
-        disc(32, 32, 14.6, grad(pick("#121824"), pick("#414c5d")));
+        // An open shell with six nacre petals and a pearl at its centre.
         p.save();
         p.translate(32, 32);
         for (int i = 0; i < 6; ++i) {
-            rect(-1.8, -16, 3.6, 14, 1, grad(pick("#8794a5"), white, -15, -4));
+            QColor c = pick(i % 2 ? "#b9eaff" : "#94fff3");
+            rect(-5.3, -23, 10.6, 14.6, 5.3, grad(white, c, -23, -9));
             p.rotate(60);
         }
         p.restore();
-        disc(32, 32, 8, metal);
-        disc(32, 32, 4.7, ink);
-    } else if (name == "Preview") {
-        p.save();
-        p.translate(29, 29);
-        p.rotate(-9);
-        rect(-20, -17, 40, 35, 4, white);
-        rect(-18, -15, 36, 30, 3, grad(pick("#3c9afa"), pick("#c9eeff"), -15, 12));
-        disc(7, -7, 4, pick("#ffdf72"));
-        p.setBrush(pick("#128595"));
-        p.drawPolygon(QPolygon{{-18, 10}, {-6, -6}, {7, 14}, {-18, 14}});
-        p.setBrush(pick("#1263bf"));
-        p.drawPolygon(QPolygon{{-9, 14}, {7, 1}, {18, 11}, {18, 15}, {-9, 15}});
-        p.restore();
-        pen(ink, 6);
-        p.drawLine(44, 43, 53, 52);
-        disc(37, 36, 12, ink);
-        disc(37, 36, 10.5, white);
-        disc(37, 36, 8.5, grad(pick("#b4effc"), pick("#127bc5"), 28, 44));
-        pen(white, 1.5);
-        p.drawArc(31, 30, 12, 12, 95 * 16, 65 * 16);
-    } else if (name == "Capture") {
-        pen(white, 3);
+        pearl(32, 32, 6.3);
+    } else if (name == "Notes") {
         p.save();
         p.translate(32, 32);
-        for (int i = 0; i < 4; i++) {
-            p.drawPolyline(QPolygon{{-19, -10}, {-19, -16}, {-17, -18}, {-11, -18}});
-            p.rotate(90);
-        }
+        p.rotate(-8);
+        rect(-20, -19, 40, 42, 6, QColor(79, 24, 6, 44));
+        rect(-19, -21, 38, 42, 5, grad(white, pick("#fff2d4"), -21, 21));
+        rect(-12, -10, 17, 3, 1.5, pick("#af462c"));
+        rect(-12, -3, 23, 2.6, 1.3, pick("#d18c58"));
+        rect(-12, 4, 14, 2.6, 1.3, pick("#d18c58"));
         p.restore();
-        QConicalGradient prism(32, 32, 105);
-        int stop = 0;
-        for (const auto color :
-             {"#ed6dff", "#6f84ff", "#6deaff", "#75ff9d", "#ffe271", "#ff656d", "#ed6dff"})
-            prism.setColorAt(stop++ / 6., pick(color));
-        disc(32, 32, 16, prism);
-        disc(32, 32, 11, ink);
-        disc(32, 32, 8.5, grad(pick("#ff9a80"), pick("#ff344d"), 23, 41));
-    } else if (name == "Software") {
-        for (int dy : {1, 0}) {
-            pen(dy ? QColor(0, 31, 100, 75) : white, 5.5);
-            p.drawLine(16, 49 + dy, 18, 46 + dy);
-            p.drawLine(23, 37 + dy, 36, 14 + dy);
-            p.drawLine(28, 14 + dy, 30, 18 + dy);
-            p.drawLine(35, 27 + dy, 48, 49 + dy);
-            p.drawLine(12, 39 + dy, 33, 39 + dy);
-            p.drawLine(42, 39 + dy, 52, 39 + dy);
+        p.save();
+        p.translate(44, 38);
+        p.rotate(34);
+        rect(-4, -17, 8, 31, 3, grad(pick("#24566a"), ink, -17, 14));
+        rect(-4, -12, 8, 2.6, 0, pick("#76f4dc"));
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawPolygon(QPolygon{{-4, 12}, {0, 19}, {4, 12}});
+        p.restore();
+    } else if (name == "Settings") {
+        for (int i = 0; i < 3; ++i) {
+            int y = 17 + i * 15;
+            rect(11, y - 3, 42, 6, 3, QColor(3, 20, 66, 100));
+            rect(12, y - 2, i == 1 ? 29 : 14, 4, 2, pick("#82f3e3"));
+            pearl(i == 1 ? 42 : 24, y, 6);
         }
+    } else if (name == "Preview") {
+        p.save();
+        p.translate(32, 32);
+        p.rotate(9);
+        rect(-20, -17, 40, 36, 6, QColor(14, 45, 106, 76));
+        rect(-20, -19, 40, 36, 6, pick("#86efff"));
+        p.rotate(-16);
+        rect(-22, -15, 44, 35, 5, white);
+        rect(-19, -12, 38, 28, 3, grad(pick("#366bc0"), pick("#88eee8"), -12, 14));
+        pearl(7, -3, 5);
+        QPainterPath hills;
+        hills.moveTo(-19, 9);
+        hills.quadTo(-10, -6, 0, 5);
+        hills.quadTo(8, 14, 19, 5);
+        hills.lineTo(19, 13);
+        hills.quadTo(19, 16, 16, 16);
+        hills.lineTo(-16, 16);
+        hills.quadTo(-19, 16, -19, 13);
+        p.fillPath(hills, pick("#125b79"));
+        p.restore();
+    } else if (name == "Capture") {
+        for (int i = 0; i < 4; ++i) {
+            p.save();
+            p.translate(32, 32);
+            p.rotate(i * 90);
+            pen(white, 4);
+            QPainterPath corner;
+            corner.moveTo(-20, -10);
+            corner.lineTo(-20, -14);
+            corner.quadTo(-20, -20, -14, -20);
+            corner.lineTo(-10, -20);
+            p.drawPath(corner);
+            p.restore();
+        }
+        disc(32, 32, 14.5, QColor(58, 8, 53, 98));
+        disc(32, 32, 12.5, grad(pick("#fff0d8"), pick("#ff9c86"), 20, 44));
+        disc(32, 32, 8.5, pick("#ab214d"));
+        star(30, 29, 4.5);
+    } else if (name == "Software") {
+        // A shopping bag with a pearl clasp and layered wave pocket.
+        pen(white, 3.8);
+        p.drawRoundedRect(QRectF(22, 10, 20, 25), 10, 10);
+        QPainterPath bag;
+        bag.moveTo(18, 21);
+        bag.lineTo(46, 21);
+        bag.quadTo(50, 21, 50.5, 26);
+        bag.lineTo(53, 46);
+        bag.quadTo(54, 54, 46, 54);
+        bag.lineTo(18, 54);
+        bag.quadTo(10, 54, 11, 46);
+        bag.lineTo(13.5, 26);
+        bag.quadTo(14, 21, 18, 21);
+        p.fillPath(bag.translated(0, 1.8), QColor(8, 33, 70, 65));
+        p.fillPath(bag, grad(white, pick("#9af5e8"), 21, 54));
+        p.save();
+        p.setClipPath(bag);
+        wave(47, pick("#239a9e"));
+        wave(52, pick("#10667e"));
+        disc(32, 36, 8, pick("#13677a"));
+        pearl(32, 36, 5.8);
+        p.restore();
     } else if (name == "Disks") {
-        rect(10, 10, 44, 45, 8, grad(white, pick("#aab3c5"), 10, 54));
-        rect(11, 42, 42, 12, 5, ink);
-        disc(31, 26, 14, pick("#5c7089"));
-        QConicalGradient spin(31, 26, 28);
-        for (int i = 0; i <= 4; ++i)
-            spin.setColorAt(i * .25, i % 2 ? white : pick("#94adcf"));
-        disc(31, 26, 12.8, spin);
-        disc(31, 26, 5, ink);
-        disc(31, 26, 2.6, white);
-        pen(pick("#485169"), 3);
-        p.drawLine(47, 34, 38, 28);
-        disc(44, 48, 2.2, pick("#3be7b2"));
+        for (int i = 2; i >= 0; --i) {
+            int y = 10 + i * 12;
+            rect(12, y + 7, 40, 12, 5, grad(pick("#93d6e5"), pick("#4594b5"), y + 7, y + 19));
+            p.drawEllipse(QRectF(12, y + 5, 40, 16));
+            p.setBrush(grad(white, pick("#c5e6f2"), y, y + 15));
+            p.drawEllipse(QRectF(12, y, 40, 15));
+            disc(43, y + 15, 1.65, pick("#8affdf"));
+        }
+        p.setBrush(pick("#2d557c"));
+        p.drawEllipse(QRectF(26, 15, 12, 5));
     } else {
         rect(16, 19, 32, 34, 6, grad(white, pick("#ccdaea")));
         rect(13, 14, 38, 6, 3, white);

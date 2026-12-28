@@ -1,0 +1,132 @@
+DanaOS 2026.12.28.6 amd64 | QEMU/KVM | 2026-12-28
+Selected output. Blank lines, network addresses, device IDs and plan tokens omitted.
+
+## Build tests
+100% tests passed, 0 tests failed out of 25
+
+## ISO digest
+9a5388b9d68967752be2e3685dba0a3353f829d8a0cca34dc0628fe6b19f53f2  DanaOS-2026-12-28.6-amd64.iso
+
+## Image validation
+danaos-1.0.0-rebuild-project.tar.gz: OK
+PASS: BIOS and UEFI boot entries and media checksums
+PASS: live kernel and initrd 7.3.8+deb13-amd64 and installed fallback kernel
+PASS: live, install, rescue, login guard, packages and matching project archives
+PASS: 113 executables, libraries, service and configuration files match local packages
+
+## VM A | installed test guest, stable baseline, online dana-admin refresh and upgrade
+DANA-VM-START Mon Dec 28 10:43:46 UTC 2026 6.12.117+deb13-amd64
+linux-image-amd64:
+  Installed: 6.12.117-1
+  Candidate: 6.12.122-1
+        100 https://deb.debian.org/debian trixie-backports/main amd64 Packages
+        500 https://deb.debian.org/debian-security trixie-security/main amd64 Packages
+        500 https://deb.debian.org/debian trixie/main amd64 Packages
+PLAN linux-image-6.12.122+deb13-amd64 (6.12.122-1 Debian-Security:13/stable-security [amd64])
+PLAN linux-image-amd64 [6.12.117-1] (6.12.122-1 Debian-Security:13/stable-security [amd64])
+@download
+@apply
+@restart
+linux-image-6.12.122+deb13-amd64	6.12.122-1
+linux-image-amd64	6.12.122-1
+DANA-LIVE-UPGRADE
+DANA-VM-EXIT=0
+
+## VM A | one-time GRUB boot of security kernel
+DANA-VM-START Mon Dec 28 10:48:12 UTC 2026 6.12.122+deb13-amd64
+6.12.122+deb13-amd64
+firefox-esr	153.9.0esr-1~deb13u1
+linux-image-6.12.122+deb13-amd64	6.12.122-1
+linux-image-amd64	6.12.122-1
+{"count": 0, "items": []}
+DANA-REBOOT-OK
+DANA-VM-EXIT=0
+
+## VM A | default boot, online signed package update
+DANA-VM-START Mon Dec 28 10:49:51 UTC 2026 7.3.8+deb13-amd64
+7.3.8+deb13-amd64
+dana-shell	1.0.0~rebuild1
+URIs: https://raw.githubusercontent.com/aalsabi/DanaOS/dana-updates
+Signed-By: /usr/share/keyrings/danaos-archive-keyring.gpg
+@refresh
+@download
+@apply
+@restart
+dana-shell	1.0.0~rebuild12
+Dana version 1.0.0~rebuild12
+DANA-SIGNED-UPDATE-PASS
+DANA-VM-EXIT=0
+
+## VM B | installation from the new ISO
+DANA-VM-START Mon Dec 28 10:51:12 AM UTC 2026 7.3.8+deb13-amd64
+@verify
+@medium
+@partition
+@copy
+@account
+@boot
+@complete
+/mnt/boot/vmlinuz-6.12.122+deb13-amd64	/mnt/boot/vmlinuz-7.3.8+deb13-amd64
+/usr/share/zoneinfo/Asia/Riyadh
+DANA-INSTALLED
+DANA-VM-EXIT=0
+
+## VM B | boot from installed disk, update channels and scheduler
+DANA-VM-START Mon Dec 28 10:53:21 UTC 2026 7.3.8+deb13-amd64
++03 +0300
+Timezone=Asia/Riyadh
+scheduler is running
+dana-shell	1.0.0~rebuild12
+linux-image-amd64	7.3.8-1~bpo13+1
+linux-image-amd64:
+  Installed: 7.3.8-1~bpo13+1
+  Candidate: 7.3.8-1~bpo13+1
+Dana version 1.0.0~rebuild12
+updates 3
+@refresh
+@current
+Timezone=Asia/Riyadh
+DANA-INSTALLED-CHECK-PASS
+DANA-VM-EXIT=0
+
+## VM B | unattended-upgrade invoked on demand and NTP check
+DANA-VM-START Mon Dec 28 10:54:12 UTC 2026 7.3.8+deb13-amd64
+firefox-esr	153.5.1esr-1~deb13u1
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+ Packet count: 0
+All upgrades installed
+firefox-esr	153.9.0esr-1~deb13u1
+{"count": 0, "items": []}
+DANA-UNATTENDED-FINISHED
+ Packet count: 1
+Timezone=Asia/Riyadh
+NTP=yes
+NTPSynchronized=yes
+DANA-VM-EXIT=0
+
+## Live desktop | ar
+cups	2.4.10-3+deb13u2
+dana-shell	1.0.0~rebuild12
+orca	48.1-1+deb13u2
+DANA-DESKTOP-START
+     Active: active (running) since Mon 2026-12-28 10:53:43 UTC; 8s ago
+SHOT-settings-ar
+SHOT-delver-ar
+SHOT-apps-ar
+SHOT-appearance-ar
+SHOT-dark-ar
+DANA-DESKTOP-SMOKE-PASS
+DANA-QA-exit=0
+
+## Live desktop | en
+cups	2.4.10-3+deb13u2
+dana-shell	1.0.0~rebuild12
+orca	48.1-1+deb13u2
+DANA-DESKTOP-START
+     Active: active (running) since Mon 2026-12-28 10:52:56 UTC; 8s ago
+SHOT-settings-en
+SHOT-delver-en
+SHOT-apps-en
+DANA-DESKTOP-SMOKE-PASS
+DANA-QA-exit=0

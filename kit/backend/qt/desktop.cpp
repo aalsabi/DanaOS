@@ -671,7 +671,20 @@ static Frame *software() {
         }
         status->setText(ok ? tr2("Done", "تم") : tr2("Flatpak failed", "تعذّرت العملية"));
     };
-    auto installed = [=](QString select = {}, QString completed = {}) {
+    auto featured = [=] {
+        // Local suggestions never register a repository or access the network.
+        showOutput(true, "org.videolan.VLC\tVLC\t—\tflathub\n"
+                         "org.libreoffice.LibreOffice\tLibreOffice\t—\tflathub\n"
+                         "org.gimp.GIMP\tGIMP\t—\tflathub\n"
+                         "org.inkscape.Inkscape\tInkscape\t—\tflathub", true);
+        if (auto b = w->findChild<QPushButton *>("store.featured"))
+            b->setChecked(true);
+        status->setText(remote->findText("flathub") < 0
+            ? tr2("Suggestions · Add Flathub to install these apps.",
+                  "مقترحات · أضف Flathub لتثبيت هذه التطبيقات.")
+            : tr2("Suggestions from Flathub", "مقترحات من Flathub"));
+    };
+    auto installed = [=](QString select = {}, QString completed = {}, bool initial = false) {
         if (auto b = w->findChild<QPushButton *>("store.list"))
             b->setChecked(true);
         busy(true);
@@ -679,6 +692,11 @@ static Frame *software() {
             status, [=](bool ok, QString out) {
                 busy(false);
                 showOutput(ok, out, true);
+                if (initial && ok && out.isEmpty() &&
+                    (remote->count() == 0 || remote->findText("flathub") >= 0)) {
+                    featured();
+                    return;
+                }
                 if (ok && !select.isEmpty()) {
                     const auto matches = results->findItems(select, Qt::MatchExactly, 1);
                     if (!matches.isEmpty()) {
@@ -705,12 +723,16 @@ static Frame *software() {
                 return;
             }
             remote->addItems(out.split('\n', Qt::SkipEmptyParts));
-            installed();
+            installed({}, {}, true);
         });
     };
     auto op = [=](QString action) {
         if (!query->isEnabled())
             return;
+        if (action == "featured") {
+            featured();
+            return;
+        }
         if (action == "list") {
             installed();
             return;
@@ -795,6 +817,11 @@ static Frame *software() {
         if (updates)
             args << "--updates" << "--app" << "--columns=application,name,version,origin";
         if (action == "install") {
+            auto picks = w->findChild<QPushButton *>("store.featured");
+            if (picks && picks->isChecked() && remote->findText("flathub") < 0) {
+                w->findChild<QPushButton *>("store.remote-add")->click();
+                return;
+            }
             if (remote->currentText().isEmpty()) {
                 status->setText(tr2("Choose a source", "اختر مصدرًا"));
                 return;
@@ -929,7 +956,7 @@ static Frame *software() {
     auto add = [&](QString name, QString text) {
         auto b = new QPushButton(text);
         b->setObjectName("store." + name);
-        if (QStringList{"search", "list", "remotes", "remote-ls", "remote-add", "update"}.contains(
+        if (QStringList{"featured", "search", "list", "remotes", "remote-ls", "remote-add", "update"}.contains(
                 name)) {
             if (name == "update")
                 navigation->addStretch();
@@ -948,6 +975,7 @@ static Frame *software() {
         QObject::connect(b, &QPushButton::clicked, w, [=] { op(name); });
         return b;
     };
+    add("featured", tr2("Discover", "استكشف"));
     auto searchButton = add("search", tr2("Search", "بحث"));
     add("list", tr2("Installed", "المثبّتة"));
     add("info", tr2("Permissions", "الأذونات"));

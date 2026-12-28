@@ -1,4 +1,5 @@
 #include "maintenance.hpp"
+#include "region.hpp"
 #include "controls.hpp"
 #include <QRandomGenerator>
 #include <QRadioButton>
@@ -50,6 +51,7 @@ QString stateText(QString step) {
         {"!phrase", {"Check the disk passphrase.", "تحقق من عبارة مرور القرص."}},
         {"@partition", {"Preparing partitions…", "جارٍ إعداد الأقسام…"}},
         {"@copy", {"Copying the system from the live image…", "جارٍ نسخ النظام من وسيط التثبيت…"}},
+        {"timezone", {"Choose a valid time zone.", "اختر منطقة زمنية صالحة."}},
         {"@account", {"Creating the administrator account…", "جارٍ إنشاء حساب المسؤول…"}},
         {"@boot", {"Preparing and verifying startup files…", "جارٍ تجهيز ملفات الإقلاع والتحقق منها…"}},
         {"@refresh", {"Refreshing signed update indexes…", "جارٍ تحديث فهارس التحديثات الموقّعة…"}},
@@ -402,9 +404,20 @@ Frame *installWindow() {
     details->addLayout(grid);
     details->addWidget(label(rules()));
     auto language = new QComboBox;
+    language->setObjectName("installLanguage");
     language->addItems({"English", "العربية"});
     language->setCurrentIndex(int(rtl()));
     grid->addRow(tr2("System and boot language", "لغة النظام والإقلاع"), language);
+    const auto hostZone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+    auto zone = timeZoneSelector(rtl() ? "Asia/Riyadh" : hostZone);
+    grid->addRow(tr2("Time zone", "المنطقة الزمنية"), zone);
+    QObject::connect(zone, &QComboBox::activated, zone, [zone] { zone->setProperty("chosen", true); });
+    QObject::connect(language, &QComboBox::currentIndexChanged, zone, [=](int index) {
+        if (!zone->property("chosen").toBool()) {
+            int row = zone->findData(index ? QString("Asia/Riyadh") : hostZone);
+            zone->setCurrentIndex(row < 0 ? 1 : row);
+        }
+    });
     details->addStretch();
     auto review = page();
     auto summary = label("");
@@ -572,7 +585,7 @@ Frame *installWindow() {
                                .arg(swap->value())
                          : tr2("Automatic partitioning", "تقسيم تلقائي");
         summary->setText(list->currentItem()->text() + "\n" + tr2("Administrator", "المسؤول") + "    " +
-                         user->text() + "    ·    " + language->currentText() + "\n" + sizes + "\n" +
+                         user->text() + "    ·    " + language->currentText() + " · " + zone->currentData().toString() + "\n" + sizes + "\n" +
                          (encrypt->isChecked() ? tr2("LUKS2 encryption", "تشفير LUKS2")
                                                : tr2("Unencrypted data", "البيانات غير مشفّرة")));
         const bool dual = disk.contains("reserve");
@@ -621,6 +634,7 @@ Frame *installWindow() {
                          {"user", user->text()},
                          {"password", password->text()},
                          {"confirm", confirm->text()},
+                         {"timezone", zone->currentData().toString()},
                          {"arabic", bool(language->currentIndex())}};
         if (disk["erase"].toBool()) {
             form.insert("erase", true);
