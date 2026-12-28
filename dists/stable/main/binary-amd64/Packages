@@ -1,0 +1,135 @@
+Package: dana-apps
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: libdanakit1 (= 1.0.0~rebuild11), python3, python3-dbus, python3-gi, apt, pkexec, fdisk, diffutils, adduser, passwd, e2fsprogs, ca-certificates, util-linux, libarchive-tools, udisks2, dosfstools, exfatprogs, ntfs-3g, xfsprogs, btrfs-progs, f2fs-tools, flatpak, slurp, wf-recorder, qt6-base-private-abi (= 6.8.2), qt6-waylandclient-private-abi (= 6.8.2), libqt6gui6, libqt6widgets6, libglib2.0-bin, poppler-utils, grim, libglib2.0-0t64, libwayland-client0, layer-shell-qt, liblayershellqtinterface6, libqt6waylandclient6, qt6-svg-plugins, librsvg2-common
+Filename: pool/main/dana-apps_1.0.0~rebuild11_amd64.deb
+Size: 1192100
+MD5sum: 25414c4a2a620f1aa37b66b9acf2c962
+SHA1: b5748f978f2d49894549fe3fe990d05b040032d8
+SHA256: 6702cfc2df3a48978ce63a1b46d7d00a83fae1eb4d62acd9c02381c097a5d8b3
+SHA512: 428e4ba903de9ce2dd17a69d599b5a045901cd6e5f5a76a7346c101010c4d68f705530d1396840ab388c43bc855494ec52a6748cfd594603e14ef2e0772d0b15
+Description: Apps, Delver, DanaNotes, Settings, Preview, Capture, Disks and Software
+
+Package: dana-compat
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libqt6core6t64 (>= 6.8), libqt6dbus6, libdbusmenu-glib4, python3-dbus, python3-gi
+Filename: pool/main/dana-compat_1.0.0~rebuild11_amd64.deb
+Size: 39316
+MD5sum: 9b2a126d07b60abaf0414e3f79f9bada
+SHA1: fb944c4e07c9c7bbc745334369a3d1d34c3545d1
+SHA256: 3947b1430e5e0fccacb3c8e2344a2ddc393338fd578c5eb7f86009837ee4a574
+SHA512: ab92298d834e139383ba9a9784cde296f5f1396b4e0f827ec52104467cc08c74adbf06f92ae2dd3cff0f76240b72cb65a10093bddea441fee5e2c6eeb66e1d52
+Description: DanaOS session broker and diagnostics
+
+Package: dana-desktop
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: dana-session (= 1.0.0~rebuild11), dana-login (= 1.0.0~rebuild11), fonts-noto-core, fonts-inter
+Filename: pool/main/dana-desktop_1.0.0~rebuild11_amd64.deb
+Size: 2140
+MD5sum: 9723d7c93800e8ccd70247b08bf5dae9
+SHA1: ef1c9cc140c24021f4994c1cdfc709d114ff3a62
+SHA256: e4756309ce2b3900ffebba4f6b8220ab69f1d1f01c5f33c4c4c6778707644e81
+SHA512: 753903a6cf5f3e945786699231c55202a3d57a8e9a80e0380f0a50c2cc87528b7417da747661e2b7b20f784dc1bfa3413ce604960db35f2ef9973a969930818a
+Description: DanaOS desktop metapackage
+
+Package: dana-lock
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: swaylock (>= 1.8), python3, python3-dbus, systemd
+Filename: pool/main/dana-lock_1.0.0~rebuild11_amd64.deb
+Size: 3828
+MD5sum: d1c701acf56eda5136d0b9df531e739d
+SHA1: 4bdf37e3ae57f0431b2ae921b083b4dabe915764
+SHA256: e3c6f9a4d5b4803cd1a05277a65cef3829fde82511ba20a4d53ebe5df0c25106
+SHA512: 18f0c1d51fad02afd2e9ccb9f0f35cf3a06899a74be99869f4135e2f9c8651ce95d0c13388548ff65121e3dcb917f0da8d5892ec9fb13131326894e923d21b5f
+Description: DanaOS Wayland lock launcher
+
+Package: dana-login
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: libdanakit1 (= 1.0.0~rebuild11), libqt6widgets6, libqt6gui6, qt6-wayland, wayfire (>= 0.9), wayfire (<< 0.10)
+Filename: pool/main/dana-login_1.0.0~rebuild11_amd64.deb
+Size: 19208
+MD5sum: bdcfd7ce7fd4ea3f9484fb415a63fe65
+SHA1: 4ab5cfe0e2b24a9c52c8ddb88ed7a20a8497ca16
+SHA256: da72acf941558ca81c01103a0fd2833438165781a679263c4074e3c39fdad1b8
+SHA512: 1acfcfc6fbd096569e7f0ff9f4c4c5da8c4829c670e5260897748b8c4e758acb0ba6f1f63710deb7b1315d891f8656568593c42b61fdc93a9f3a7418fa965dd8
+Description: DanaOS opt-in greetd greeter
+
+Package: dana-session
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: kmod, libpangocairo-1.0-0, libpango-1.0-0, libcairo2, libgles2, gsettings-desktop-schemas, libglib2.0-bin, python3, rclone, xdg-utils, pkexec, adduser, passwd, wlr-randr, polkitd, libpolkit-agent-1-0, libpolkit-gobject-1-0, swayidle, xdg-user-dirs, xdg-desktop-portal-wlr, wayfire (>= 0.9), wayfire (<< 0.10), wayfire-plugin-winshadows, libjsoncpp26, libwlroots-0.18, libwf-config1, dbus-user-session, dbus-bin, dbus-daemon, libwayland-server0, dana-shell, dana-apps, dana-lock, xwayland, foot
+Filename: pool/main/dana-session_1.0.0~rebuild11_amd64.deb
+Size: 490408
+MD5sum: 8ccfd03566d30a949aafefd9d8d11249
+SHA1: 85505b08ad19968f3a029cd2b6cf7447113f861f
+SHA256: 79958aac9897d55da871ded4da665dca85ea58930e816dae2907c38cb6f2a2a1
+SHA512: 67f1308efcbcbcf6d4081ab768d7b9ff5e191957d3d0a34bc397e14aad3e8cb46a87e7118d74e489e9c3ae834b03a40c30a37f91a592f63cc84de93ed316c345
+Description: Wayfire session and compositor module
+
+Package: dana-shell
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: libdanakit1 (= 1.0.0~rebuild11), libglib2.0-0t64, layer-shell-qt, liblayershellqtinterface6, libqt6concurrent6, libqt6widgets6, libqt6gui6, qt6-wayland, libglib2.0-bin, dana-compat
+Filename: pool/main/dana-shell_1.0.0~rebuild11_amd64.deb
+Size: 232188
+MD5sum: 637b76b1e25a8a4084604794bce82e39
+SHA1: a10e58dace5f21848846358a9fdb3696fe02293c
+SHA256: 06b9c07a5182adc1c8e97ddc57bbd5bd802d3f3650aa22803c4428938029d1a5
+SHA512: b2dfcb762ca62767381053304f38b68b4e83ea06d9b30d406e5a64ad3299bf4b6177d384a4b5ac67a44ae892e4062bdd6cde29a279db0836b482db4c437e3173
+Description: DanaOS desktop shell
+
+Package: libdanakit-dev
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: libdanakit1 (= 1.0.0~rebuild11)
+Filename: pool/main/libdanakit-dev_1.0.0~rebuild11_amd64.deb
+Size: 7132
+MD5sum: 6eb2a6157ab765b10e53f21eaa1f63cf
+SHA1: a4808bef0a4ca1737d4b5ffa0b1c77c4b4f40e85
+SHA256: 89194c7f1b3b451e08681d8ab99ad8727d072c748a1f9d035c20179915ddf2fc
+SHA512: 200da7fb3a3dab342cfac6e4bb51f924f0ea83e78cdb132ae3769ad0454b0553dc04be8e0e0f334b53adf374329c3afcc5743ad20322337dea74c17e36037107
+Description: DanaKit headers and CMake integration
+
+Package: libdanakit1
+Architecture: amd64
+Version: 1.0.0~rebuild11
+Priority: optional
+Section: x11
+Maintainer: DanaOS contributors <noreply@users.noreply.github.com>
+Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libqt6core6t64 (>= 6.8), libqt6dbus6, libqt6widgets6, libqt6gui6, libqt6concurrent6, qt6-qpa-plugins
+Filename: pool/main/libdanakit1_1.0.0~rebuild11_amd64.deb
+Size: 1040028
+MD5sum: 1d00aa9cdf453d6da38b48f76e73028c
+SHA1: 98b64c833e6777ee615d5ddbf3d29695a9b5a232
+SHA256: 2ad93b2bda62971e0d95514d2fc1267303562f77cd810bf75938527842427ca0
+SHA512: 531f728e0849fb0a3a244f1305299a455efb5dc043945f23258632f87464940a241916d530848a6e82364d1fa0294d0f2f973b8bfa53323277bbaa2e970e9b92
+Description: DanaKit native widget runtime
+

@@ -1,0 +1,20 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Mon, 28 Dec 2026 00:29:26 +0000
+Label: DanaOS
+Origin: DanaOS
+Suite: stable
+Version: 1.0.0~rebuild11
+MD5Sum:
+ 8b6437dba2398f04f05ac734d213fbd5             7099 main/binary-amd64/Packages
+ 28ac464d85298862ffeeda3a48e0f723             2801 main/binary-amd64/Packages.gz
+SHA1:
+ c1efea67890113d12fc9581c2c821780380ded2f             7099 main/binary-amd64/Packages
+ 1e1483a53b9722c919d218c096c3397a94493908             2801 main/binary-amd64/Packages.gz
+SHA256:
+ 30abbab624d826ad49329767bb3e4500bf3aa43428985dbc383e6a5e54592772             7099 main/binary-amd64/Packages
+ 10f0f85087bd23d9a707ce4f0a5142cce0643179259e0988c62dcd587bcb4c32             2801 main/binary-amd64/Packages.gz
+SHA512:
+ 030d932a343d98d2c64be9fbc7f318c18a61cbc98fd61c1a9023ab3392af75552b82359209f1bbe2b97bfcab4b9c6afe2ed8ecd88c144caef285f60a3d83ebd4             7099 main/binary-amd64/Packages
+ e2d0f7d3965a77c92c3e30c37b5714256d871da46076b5c655e508322330ae2c84d366d6e81b4de2f8c6b433e2c4e168bcca12e57596813e82ad2f1f72e73313             2801 main/binary-amd64/Packages.gz
