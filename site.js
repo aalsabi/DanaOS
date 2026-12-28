@@ -23,10 +23,10 @@ const items = [
   ['appearance','Notes','المظهر','Appearance']
 ];
 const folders = [
-  ['kit','Apps','مكتبة DanaKit','DanaKit library'],
-  ['apps','Notes','التطبيقات','Applications'],
+  ['kit','Notes','مكتبة DanaKit','DanaKit library'],
+  ['apps','Apps','التطبيقات','Applications'],
   ['shell','Delver','سطح المكتب','Desktop shell'],
-  ['session','Settings','الجلسة والمثبّت','Session and installer'],
+  ['session','Disks','الجلسة والمثبّت','Session and installer'],
   ['tools','Software','أدوات البناء','Build tools'],
   ['tests','Preview','الاختبارات','Tests']
 ];
@@ -121,7 +121,7 @@ function render(){
   $('#folders').innerHTML=folders.map(([path,icon,a,b])=>
     '<a class="module" href="'+repo+'/tree/main/'+path+'"><img loading="lazy" width="48" height="48" src="img/'+icon+'.png" alt=""><span><strong>'+tr(a,b)+'</strong><code dir="ltr">'+path+'/</code></span><svg><use href="#arrow"/></svg></a>').join('');
   $('#downloads').innerHTML=packages.map(([key,a,b])=>
-    '<a class="pkg" href="https://raw.githubusercontent.com/aalsabi/DanaOS/5e07f9386a70d3d6015e10a6cedeab13d8e4c170/pool/main/'+key+'_1.0.0~rebuild11_amd64.deb"><span><strong>'+tr(a,b)+'</strong><bdi>'+key+'</bdi></span><svg><use href="#down"/></svg></a>').join('');
+    '<a class="pkg" href="https://raw.githubusercontent.com/aalsabi/DanaOS/cac71d879f1693aa7cb7e3fccf47db4704b3d553/pool/main/'+key+'_1.0.0~rebuild12_amd64.deb"><span><strong>'+tr(a,b)+'</strong><bdi>'+key+'</bdi></span><svg><use href="#down"/></svg></a>').join('');
   $('#guide').href=repo+'/blob/main/docs/BUILD.md'+tr('#ar','#en');
   renderGallery();
 }
