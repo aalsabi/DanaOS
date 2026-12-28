@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="تعرّف على دانة، سطح مكتب مبني على دبيان بالعربية والإنجليزية. Explore DanaOS, its source code and signed update packages.">
+<meta property="og:title" content="دانة • DanaOS">
+<meta property="og:type" content="website">
+<title>دانة · DanaOS</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="logo" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20.5" stroke-width="4.7"/><path stroke-width="4" d="M19 4a20.7 20.7 0 0 1 0 40"/></symbol>
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .86a11.4 11.4 0 0 0-3.61 22.22c.57.1.78-.25.78-.56v-2.1c-3.17.68-3.84-1.35-3.84-1.35-.52-1.31-1.26-1.67-1.26-1.67-1.03-.7.08-.69.08-.69 1.15.08 1.75 1.17 1.75 1.17 1.02 1.75 2.68 1.24 3.34.95.1-.74.39-1.24.72-1.52-2.53-.29-5.19-1.27-5.19-5.64 0-1.25.44-2.27 1.17-3.07-.11-.29-.5-1.45.11-3.03 0 0 .96-.31 3.13 1.17a10.9 10.9 0 0 1 5.7 0c2.18-1.48 3.14-1.17 3.14-1.17.62 1.58.23 2.74.12 3.03.73.8 1.17 1.82 1.17 3.07 0 4.38-2.67 5.35-5.21 5.63.41.36.77 1.05.77 2.12v3.13c0 .31.21.67.79.56A11.4 11.4 0 0 0 12 .86Z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.6 1.6m12.8 12.8L20 20M4 20l1.6-1.6M18.4 5.6 20 4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M3 16v4a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-4.8L21 7v10l-9 4.8L3 17ZM3 7l9 5 9-5m-9 5v9m-4.5-16.5 9 5"/></symbol>
+</svg>
+<main>
+<div id="home" class="hero">
+<header class="wrap">
+<a href="#home" class="brand" dir="ltr"><svg><use href="#logo"/></svg>DanaOS</a>
+<nav><a href="#home" data-i="home">نظرة عامة</a><a href="#project" data-i="project">المشروع</a><a href="#updates" data-i="updates">التحديثات</a></nav>
+<div class="actions"><button id="theme" type="button" aria-label="الوضع الداكن"><svg><use href="#moon"/></svg></button><button id="language" type="button" lang="en" dir="ltr"><svg><use href="#globe"/></svg><span>English</span></button></div>
+</header>
+<div class="wrap intro">
+<section class="copy">
+<div class="release"><span></span><span data-i="release">نسخة تطويرية</span><bdi>2026.12.28.5</bdi></div>
+<h1 data-i="title">دانة</h1>
+<p data-i="lede">سطح مكتب بالعربية والإنجليزية، مبني على دبيان 13 بتطبيقات متكاملة وواجهة تتكيّف مع لغتك.</p>
+<div class="buttons"><a class="btn primary" href="https://github.com/aalsabi/DanaOS"><svg><use href="#git"/></svg><span data-i="github">المشروع على GitHub</span></a><a class="btn secondary" href="#updates"><svg><use href="#box"/></svg><span data-i="packages">حزم التحديث</span></a></div>
+</section>
+<section class="stage" aria-label="معرض دانة">
+<div class="stack">
+<button class="window back" type="button" aria-label="الملفات"><img src="img/files-ar.png" alt="" width="1280" height="800"></button>
+<button class="window front" type="button" aria-label="تكبير الصورة"><img src="img/apps-ar.png" width="1280" height="800" alt="مشغّل التطبيقات في دانة"><span class="zoom"><svg><use href="#expand"/></svg></span></button>
+</div>
+<div class="chooser"><div id="dock" class="dock"></div><span class="caption" aria-live="polite"></span></div>
+</section>
+</div>
+<a class="explore" href="#project"><span data-i="explore">استكشف المشروع</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></a>
+</div>
+<section class="wrap panel" id="project">
+<div class="split"><div><div class="eyebrow" dir="ltr">DanaOS / main</div><h2 data-i="map">داخل المشروع</h2><p data-i="mapdesc">اختر مكوّنًا لقراءة ملفاته على GitHub، أو نزّل الكود كاملًا للبناء والتجربة.</p></div><a class="btn primary" href="https://github.com/aalsabi/DanaOS/archive/refs/heads/main.zip"><svg><use href="#down"/></svg><span data-i="zip">تنزيل الكود ZIP</span></a></div>
+<div id="folders"></div>
+<div class="clone"><code dir="ltr">git clone https://github.com/aalsabi/DanaOS.git</code><button id="copy"><svg><use href="#copy"/></svg><span data-i="copy" aria-live="polite">نسخ الأمر</span></button></div>
+<div class="links"><a id="guide" href="https://github.com/aalsabi/DanaOS/blob/main/docs/BUILD.md"><span data-i="build">دليل البناء</span><svg><use href="#arrow"/></svg></a><a href="https://github.com/aalsabi/DanaOS/blob/main/STATUS.md"><span data-i="results">نتائج الاختبارات</span><svg><use href="#arrow"/></svg></a></div>
+</section>
+<div class="update-bg">
+<section class="wrap panel" id="updates">
+<div class="split"><div><div class="eyebrow" dir="ltr">amd64 / 1.0.0~rebuild11</div><h2 data-i="updatesTitle">تحديثات دانة</h2><p data-i="updatesDesc">تسع حزم لسطح المكتب ضمن مستودع APT موقّع بمفتاح التطوير. الحزم مخصّصة لبيئة دانة التجريبية.</p></div>
+<a class="btn primary" href="https://github.com/aalsabi/DanaOS/tree/dana-updates"><svg><use href="#box"/></svg><span data-i="feed">مستودع التحديثات</span></a></div>
+<details id="debs"><summary><span data-i="show">تصفّح الحزم التسع</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div id="downloads"></div></details>
+<div class="links"><a href="https://github.com/aalsabi/DanaOS/blob/dana-updates/SHA256SUMS">SHA256SUMS <svg><use href="#arrow"/></svg></a><a href="https://github.com/aalsabi/DanaOS/blob/main/FINGERPRINT"><span data-i="key">بصمة مفتاح التوقيع</span><svg><use href="#arrow"/></svg></a></div>
+<p class="notice" data-i="notice">المتاح حاليًا هو الكود المصدري وحزم التحديث. صورة التثبيت ISO غير منشورة.</p>
+</section></div>
+</main>
+<footer class="wrap"><a class="brand" href="#home" dir="ltr"><svg><use href="#logo"/></svg>DanaOS</a><a href="https://github.com/aalsabi/DanaOS/issues"><span data-i="issues">بلّغ عن مشكلة</span> <svg><use href="#arrow"/></svg></a><a href="https://github.com/aalsabi/DanaOS/blob/main/docs/credits.md"><span data-i="credits">المصادر والحقوق</span> <svg><use href="#arrow"/></svg></a></footer>
+<dialog><div class="viewer"><button id="prev" type="button">‹</button><span class="name"></span><button id="next" type="button">›</button><button id="dismiss" type="button"><svg><use href="#close"/></svg></button></div><img id="full" alt=""></dialog>
+</body>
+</html>
