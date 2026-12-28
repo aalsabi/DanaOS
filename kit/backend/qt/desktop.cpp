@@ -1,4 +1,5 @@
 #include "audio.hpp"
+#include "camera.hpp"
 #include "texttools.hpp"
 #include "controls.hpp"
 #include <csignal>
@@ -58,6 +59,11 @@ static Frame *preview(QString file) {
         return w;
     }
     w->caption(QFileInfo(file).fileName());
+    auto annotate = new QPushButton(tr2("Markup", "رسم وتوقيع"));
+    w->bar->addWidget(annotate);
+    QObject::connect(annotate, &QPushButton::clicked, w, [file] {
+        QProcess::startDetached("dana-suite", {"annotate",file});
+    });
     auto mime = QMimeDatabase().mimeTypeForFile(file);
     if (mime.inherits("text/plain")) {
         w->edit();
@@ -336,6 +342,11 @@ static Frame *capture() {
     box->addWidget(status);
     auto actions = new QHBoxLayout;
     box->addLayout(actions);
+    auto markup=push(actions,tr2("Markup","رسم وتوقيع"),[w] {
+        auto f=w->property("lastCapture").toString();
+        if(!f.isEmpty())QProcess::startDetached("dana-suite",{"annotate",f});
+    });
+    markup->hide();
     auto recorder = new QProcess(w);
     auto watch = new CaptureWatch(w);
     for (auto raw : watch->windows) {
@@ -473,6 +484,12 @@ static Frame *capture() {
                     if (pointer->isChecked())
                         args << "-c";
                     run(w, "grim", args << file, status, [=](bool saved, QString err) {
+                        if (saved && !watch->blocked && !*cancelled) {
+                            w->setProperty("lastCapture",file);
+                            markup->setIcon(QIcon(file));
+                            markup->setIconSize(QSize(50,30));
+                            markup->show();
+                        }
                         if (saved && copy->isChecked() && !watch->blocked && !*cancelled)
                             qApp->clipboard()->setImage(QImage(file));
                         finish(saved ? file : tr2("Capture failed ", "تعذّر الالتقاط ") + err.left(180));
@@ -520,6 +537,86 @@ static Frame *software() {
     auto library = label(tr2("My Library", "مكتبتي"));
     library->setStyleSheet("padding:10px;font-weight:650;font-size:16px;");
     navigation->addWidget(library);
+    push(navigation,tr2("Dana applications","تطبيقات دانة"),[w]{
+        auto dlg=new QDialog(w);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setWindowTitle(tr2("Dana applications","تطبيقات دانة"));
+        dlg->resize(620,510);
+        auto panel=new QVBoxLayout(dlg);
+        auto find=new QLineEdit;
+        find->setPlaceholderText(tr2("Find a local application","البحث في تطبيقات دانة"));
+        panel->addWidget(find);
+        auto category=new QComboBox;
+        category->addItem(tr2("All categories","كل الفئات"),QString());
+        panel->addWidget(category);
+        auto view=new QListWidget;
+        view->setIconSize(QSize(38,38));
+        panel->addWidget(view);
+        QFile registry("/usr/share/danaos/entries.tsv");
+        const QMap<QString,QString> groups{
+            {"Network",tr2("Internet","الإنترنت")},{"AudioVideo",tr2("Media","الوسائط")},
+            {"Office",tr2("Productivity","الإنتاجية")},{"System",tr2("System","النظام")},
+            {"Graphics",tr2("Graphics","الرسومات")},{"Utility",tr2("Utilities","الأدوات")},
+            {"Development",tr2("Development","التطوير")},{"Education",tr2("Education","التعليم")},
+            {"Accessibility",tr2("Accessibility","تسهيلات الاستخدام")}};
+        if(registry.open(QIODevice::ReadOnly))while(!registry.atEnd()){
+            auto e=QString::fromUtf8(registry.readLine()).trimmed().split('\t');
+            if(e.size()!=6)continue;
+            if(category->findData(e[4])<0)category->addItem(groups.value(e[4],e[4]),e[4]);
+            auto item=new QListWidgetItem(QIcon::fromTheme("org.danaos."+e[1]),e[rtl()?3:2]+"    ·    "+e[rtl()?2:3],view);
+            item->setData(Qt::UserRole,e[1]);item->setData(Qt::UserRole+1,e[4]);
+        }
+        auto filter=[=]{for(int i=0;i<view->count();++i){auto item=view->item(i);item->setHidden(!item->text().contains(find->text(),Qt::CaseInsensitive)||(category->currentIndex()!=0&&item->data(Qt::UserRole+1)!=category->currentData()));}};
+        QObject::connect(find,&QLineEdit::textChanged,dlg,filter);
+        QObject::connect(category,&QComboBox::currentIndexChanged,dlg,filter);
+        auto launch=[=]{if(auto item=view->currentItem();item&&!item->isHidden())QProcess::startDetached("dana-suite",{item->data(Qt::UserRole).toString()});};
+        QMap<QString,QString> notes;
+        QFile data("/usr/share/danaos/details.tsv");
+        if (data.open(QIODevice::ReadOnly)) {
+            while (!data.atEnd()) {
+                auto line = QString::fromUtf8(data.readLine()).trimmed().split('\t');
+                if (line.size() == 3)
+                    notes.insert(line[0], line[rtl()?2:1]);
+            }
+        }
+        auto detail = [=] {
+            auto item = view->currentItem();
+            if (!item || item->isHidden())
+                return;
+            auto key = item->data(Qt::UserRole).toString();
+            auto dialog = new QDialog(dlg);
+            dialog->setObjectName("storeDetails");
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+            dialog->setWindowTitle(item->text());
+            auto layout = new QVBoxLayout(dialog);
+            auto info = label(groups.value(item->data(Qt::UserRole+1).toString()) + "   ·   " +
+                              tr2("Installed", "مثبّت"));
+            layout->addWidget(info);
+            auto text = label(notes.value(key));
+            text->setWordWrap(true);
+            text->setMaximumWidth(590);
+            layout->addWidget(text);
+            auto image = new QLabel;
+            auto screenshot = QPixmap("/usr/share/danaos/previews/" + key + (rtl()?"-ar.png":"-en.png"));
+            if (!screenshot.isNull()) {
+                image->setPixmap(screenshot.scaled(QSize(590,360),Qt::KeepAspectRatio,Qt::SmoothTransformation));
+                image->setAccessibleName(tr2("Preview of ", "معاينة ") + item->text());
+                layout->addWidget(image, 1, Qt::AlignCenter);
+            } else {
+                delete image;
+            }
+            push(layout, tr2("Open application","فتح التطبيق"), [=]{
+                QProcess::startDetached("dana-suite", {key});
+            });
+            dialog->show();
+        };
+        QObject::connect(view,&QListWidget::itemActivated,dlg,detail);
+        push(panel, tr2("Details and screenshot","التفاصيل ولقطة الشاشة"),detail)->setObjectName("storeShowDetails");
+        if (view->count())
+            view->setCurrentRow(0);
+        push(panel,tr2("Open selected application","فتح التطبيق المحدد"),launch);
+        dlg->show();
+    })->setObjectName("storeDanaApps");
     split->addWidget(sidebar);
     auto area = new QVBoxLayout;
     split->addLayout(area, 1);
@@ -998,6 +1095,8 @@ static Frame *software() {
 }
 Frame *utility(Dana::Tool tool, QString arg) {
     switch (tool) {
+    case Dana::Tool::Camera:
+        return camera(arg == "--magnifier");
     case Dana::Tool::Disks:
         return disks();
     case Dana::Tool::Settings:

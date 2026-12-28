@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Name[ar]=صور دانة
+Icon=org.danaos.photos
+Exec=dana-suite photos
+Categories=Graphics;
+Terminal=false
+StartupNotify=true

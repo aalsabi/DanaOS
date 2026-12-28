@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Audio and MIDI
+Name[ar]=إعداد الصوت وMIDI
+Icon=org.danaos.midi
+Exec=dana-suite midi
+Categories=AudioVideo;
+Terminal=false
+StartupNotify=true

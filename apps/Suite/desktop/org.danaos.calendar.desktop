@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Name[ar]=تقويم دانة
+Icon=org.danaos.calendar
+Exec=dana-suite calendar
+Categories=Office;
+Terminal=false
+StartupNotify=true

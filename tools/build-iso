@@ -24,7 +24,7 @@ fi
 tools/prepare-sdk --check
 sha256sum --quiet -c recovery/SHA256SUMS
 base=$PWD
-debs=artifacts/debs
+debs=${DANA_IMAGE_PACKAGES:-artifacts/debs}
 version=$(tools/release-version "$debs")
 (cd "$debs"; sha256sum -c SHA256SUMS)
 mkdir -p .work artifacts/image

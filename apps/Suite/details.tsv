@@ -1,0 +1,46 @@
+messages	Pair an Android phone via Messages for web, or connect to a BlueBubbles server for iPhone.	اربط أندرويد برسائل Google أو اتصل بخادم BlueBubbles لرسائل آيفون.
+calls	Create and copy a Jitsi meeting link, then open the room in your browser.	أنشئ رابط اجتماع Jitsi وانسخه وافتح الغرفة في المتصفح.
+phone	Pair your phone over Bluetooth and open the Kaller dial pad.	اقرن الهاتف عبر البلوتوث وافتح لوحة الاتصال في Kaller.
+contacts	Open MailCraft to manage addresses for your mail accounts.	افتح MailCraft لإدارة عناوين حسابات البريد.
+find	Save device notes locally and open Apple or Google location services.	احفظ بيانات الأجهزة محليًا وافتح خدمات تحديد المواقع من Apple أو Google.
+mirror	Connect an authorized Android device or start the AirPlay receiver.	اعرض شاشة جهاز أندرويد بعد الموافقة أو شغّل مستقبِل AirPlay.
+assistant	Search your history and use text commands for local reminders.	ابحث في السجل واستخدم أوامر نصية للتذكيرات المحلية.
+calendar	View Gregorian and Hijri dates and add a reminder.	اعرض التاريخين الميلادي والهجري وأضف تذكيرًا.
+reminders	Set priorities and repeat alerts during a desktop session.	حدّد الأولوية وكرّر التنبيهات أثناء جلسة سطح المكتب.
+board	Draw offline in Excalidraw or collaborate on the web. Export work to keep it.	ارسم دون إنترنت في Excalidraw أو شارك عبر الويب. صدّر العمل إلى ملف لحفظه.
+journal	Keep daily entries and pictures in local, unencrypted files.	سجّل يومياتك وأرفق الصور في ملفات محلية غير مشفرة.
+sticky	Keep a colored note above other windows. Changes save automatically.	ثبّت ملصقًا ملونًا فوق النوافذ. تُحفظ التغييرات تلقائيًا.
+editor	Write plain text or save rich text with pictures as HTML.	اكتب نصًا عاديًا أو احفظ نصًا منسقًا بالصور بصيغة HTML.
+dictionary	Look up words offline in the Arabic and English FreeDict dictionaries.	ابحث دون إنترنت في قاموسَي FreeDict العربي والإنجليزي.
+calculator	Evaluate expressions with Qalculate and revisit recent results.	احسب التعابير بمحرك Qalculate وراجع نتائجك الأخيرة.
+clock	Choose a time zone, time a task or set an alarm.	اختر منطقة زمنية أو قِس المدة أو اضبط منبهًا.
+weather	Look up a city online and show the temperature in the menu bar.	ابحث عن مدينتك عبر الإنترنت واعرض حرارتها في شريط القوائم.
+maps	Save places and open OpenStreetMap for directions.	احفظ الأماكن وافتح OpenStreetMap للاتجاهات.
+stocks	Open TradingView charts in the desktop app or browser. Prices require internet.	افتح رسوم TradingView في التطبيق أو المتصفح. تحتاج الأسعار إلى اتصال.
+passwords	Open KeePassXC and manage the browser extension separately.	افتح خزنة KeePassXC وأدر إضافة المتصفح بشكل مستقل.
+shortcuts	Arrange app launches by dragging steps into order.	رتّب خطوات فتح التطبيقات بالسحب والإفلات.
+memos	Record audio, view its waveform and trim a copy.	سجّل الصوت واعرض الموجة وقصّ نسخة من التسجيل.
+music	Browse local tracks, mark favorites and queue playback in VLC.	استعرض الصوتيات المحلية وحدّد المفضلة وأضفها إلى طابور VLC.
+podcasts	Subscribe to a secure RSS feed and download episodes.	اشترك في موجز RSS باتصال آمن ونزّل الحلقات.
+photos	Search local photos, preview selections and open the markup tools.	ابحث في الصور المحلية وعاينها وافتح أدوات التعديل.
+studio	Select a local model to generate pictures with sd-cli. Choose a local file or download the model.	اختر نموذجًا محليًا لتوليد الصور. يمكنك تنزيل النموذج عند الحاجة.
+player	Play local files with libVLC, seek through video and trim a copy.	شغّل الملفات بمحرك libVLC وتنقّل داخل الفيديو وقصّ نسخة.
+dvd	Play an optical video disc using VLC. A DVD drive is required.	شغّل قرص فيديو عبر VLC. يلزم محرك أقراص DVD.
+activity	Watch CPU and memory use and manage processes in your session.	راقب المعالج والذاكرة وأدر عمليات جلستك.
+terminal	Run commands in tabs and split panes.	نفّذ الأوامر في علامات تبويب وأجزاء متجاورة.
+console	Filter recent system messages and export a log.	رشّح رسائل النظام الأخيرة وصدّر سجلًا نصيًا.
+hardware	Review the device and system details and export a report.	راجع بيانات الجهاز والنظام وصدّر تقريرًا.
+migration	Preview local files and copy them to a new destination without replacing existing files.	عاين الملفات المحلية وانسخها إلى وجهة جديدة دون استبدال الملفات الموجودة.
+sharing	Connect to a trusted VNC server. View-only mode is selected by default.	اتصل بخادم VNC موثوق. يبدأ الاتصال بوضع المشاهدة فقط.
+print	Manage print jobs queued in CUPS.	أدر طلبات الطباعة في قائمة انتظار CUPS.
+fonts	Preview and install fonts for this account.	عاين الخطوط وثبّتها لحسابك.
+import	Import camera files or scan a page to PDF with compatible hardware.	استورد ملفات الكاميرا أو امسح صفحة إلى PDF باستخدام جهاز متوافق.
+midi	View audio and MIDI ports, connect streams and launch SoundCraft.	اعرض منافذ الصوت وMIDI واربط المسارات وافتح SoundCraft.
+bluetooth	Pair a device and send files using Blueman.	اقرن جهازًا وأرسل الملفات عبر Blueman.
+profiles	Inspect and import ICC color profiles.	افحص ملفات الألوان ICC واستوردها.
+picker	Select a screen pixel and copy its color value.	اختر نقطة من الشاشة وانسخ قيمة لونها.
+directory	Discover a work domain and review the request before joining it.	اكتشف نطاق العمل وراجع طلب الانضمام قبل تأكيده.
+grapher	Plot functions in two or three dimensions and export a PNG.	ارسم الدوال ببعدين أو ثلاثة وصدّر صورة PNG.
+batch	Copy files with a prefix or convert a selection of images.	انسخ الملفات ببادئة جديدة أو حوّل مجموعة من الصور.
+script	Edit Python, Bash or JavaScript and review output after confirming execution.	حرّر Python أو Bash أو JavaScript وراجع النتائج بعد تأكيد التشغيل.
+reader	Start Orca, open its preferences and try speech output.	شغّل Orca وافتح تفضيلاته وجرّب النطق.

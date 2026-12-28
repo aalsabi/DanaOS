@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as t:
         folder=root/('icons-'+style)
         subprocess.run([sys.argv[1],"--icons",str(folder),"512"],check=True,env=env,timeout=20)
         icons=list(folder.glob("org.danaos.*.png"))
-        assert len(icons)==8
+        expected = {"Apps", "Camera", "Capture", "Delver", "Disks", "Notes", "Preview", "Settings", "Software"}
+        assert {icon.name for icon in icons} == {f"org.danaos.{app}.png" for app in expected}
         for icon in icons:
             data=icon.read_bytes()
             assert struct.unpack(">II",data[16:24])==(512,512)

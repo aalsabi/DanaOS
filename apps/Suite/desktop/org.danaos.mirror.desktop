@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phone Mirroring
+Name[ar]=مرآة دانة
+Icon=org.danaos.mirror
+Exec=dana-suite mirror
+Categories=Network;
+Terminal=false
+StartupNotify=true

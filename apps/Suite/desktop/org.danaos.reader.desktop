@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Reader
+Name[ar]=قارئ الشاشة
+Icon=org.danaos.reader
+Exec=dana-suite reader
+Categories=Accessibility;
+Terminal=false
+StartupNotify=true

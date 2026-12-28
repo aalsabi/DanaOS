@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Print Center
+Name[ar]=مركز الطباعة
+Icon=org.danaos.print
+Exec=dana-suite print
+Categories=System;
+Terminal=false
+StartupNotify=true

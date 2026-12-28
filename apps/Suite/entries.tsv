@@ -1,0 +1,46 @@
+3	messages	Messages	الرسائل	Network	chat
+4	calls	Calls	مكالمات دانة	Network	video
+5	phone	Kaller	الهاتف	Network	phone
+6	contacts	Contacts	جهات الاتصال	Office	person
+7	find	Find Devices	العثور	Network	pin
+8	mirror	Phone Mirroring	مرآة دانة	Network	phone
+9	assistant	Dana Assistant	مساعد دانة	Utility	wave
+10	calendar	Calendar	تقويم دانة	Office	date
+11	reminders	Reminders	تذكيرات دانة	Office	check
+13	board	Excalidraw	السبورة	Graphics	pen
+14	journal	Journal	يوميات دانة	Office	book
+15	sticky	Sticky Notes	الملصقات	Office	note
+16	editor	Text Editor	محرّر دانة	Utility	pen
+18	dictionary	Dictionary	قاموس دانة	Office	book
+19	calculator	Calculator	حاسبة دانة	Utility	math
+20	clock	Clock	ساعة دانة	Utility	time
+21	weather	Weather	طقس دانة	Utility	sun
+22	maps	Maps	خرائط دانة	Network	pin
+23	stocks	TradingView	الأسهم	Office	graph
+25	passwords	Passwords	كلمات مرور دانة	Utility	lock
+26	shortcuts	Shortcuts	اختصارات دانة	Utility	play
+27	memos	Voice Memos	مذكرات دانة الصوتية	AudioVideo	wave
+29	music	Music	موسيقى دانة	AudioVideo	music
+31	podcasts	Podcasts	بودكاست دانة	AudioVideo	wave
+34	photos	Photos	صور دانة	Graphics	image
+36	studio	Image Studio	استوديو دانة	Graphics	pen
+37	player	Media Player	مشغّل دانة	AudioVideo	play
+38	dvd	DVD Player	مشغّل أقراص الفيديو	AudioVideo	disc
+48	activity	Activity Monitor	مراقب النشاط	System	wave
+50	terminal	Terminal	طرفية دانة	System	code
+51	console	Console	سجلات دانة	System	list
+52	hardware	System Information	معلومات النظام	System	screen
+53	migration	Migration Assistant	مساعد النقل	System	folder
+55	sharing	Screen Sharing	مشاركة الشاشة	Network	screen
+56	print	Print Center	مركز الطباعة	System	print
+57	fonts	Font Book	دفتر الخطوط	Utility	font
+58	import	Import and Scan	استيراد الصور والمسح الضوئي	Graphics	image
+59	midi	Audio and MIDI	إعداد الصوت وMIDI	AudioVideo	wave
+60	bluetooth	Bluetooth Exchange	تبادل الملفات بالبلوتوث	Network	bt
+61	profiles	Color Profiles	إدارة الألوان	Graphics	color
+62	picker	Color Meter	مقياس الألوان	Graphics	color
+63	directory	Directory Services	خدمات الدليل	System	person
+64	grapher	Grapher	راسم المعادلات	Education	graph
+65	batch	Batch Actions	المهام المتقدمة	Utility	folder
+66	script	Script Editor	محرّر السكربتات	Development	code
+67	reader	Screen Reader	قارئ الشاشة	Accessibility	wave

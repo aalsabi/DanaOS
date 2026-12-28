@@ -330,6 +330,7 @@ void liveText(QWidget *owner, const QImage &source) {
         push(bar, tr2("Copy Text", "نسخ النص"), [=] { qApp->clipboard()->setText(selected(text)); });
     copy->setObjectName("copyLiveText");
     auto translate =
+        push(bar,tr2("Dictionary","القاموس"),[=]{auto word=selected(text).simplified().left(150);if(!word.isEmpty())QProcess::startDetached("dana-suite",{"dictionary",word});});
         push(bar, tr2("Translate", "ترجمة"), [=] { translateText(dialog, selected(text)); });
     translate->setObjectName("translateLiveText");
     translate->setDefault(true);

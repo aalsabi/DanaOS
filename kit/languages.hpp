@@ -60,7 +60,7 @@ inline QString messageLocale(const QString &languages) {
 inline QString launchLanguages(const QString &id) {
     QSettings cfg(QSettings::IniFormat, QSettings::UserScope, "DanaOS", "Desktop");
     auto first = appLanguage(cfg, id);
-    if (first.isEmpty() && !cfg.contains("preferredLanguages"))
+    if (first.isEmpty() && !cfg.contains("preferredLanguages") && !cfg.contains("arabic"))
         return {};
     auto codes = preferredLanguages(cfg);
     if (!first.isEmpty()) {

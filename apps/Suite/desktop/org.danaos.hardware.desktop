@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=System Information
+Name[ar]=معلومات النظام
+Icon=org.danaos.hardware
+Exec=dana-suite hardware
+Categories=System;
+Terminal=false
+StartupNotify=true

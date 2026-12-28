@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Batch Actions
+Name[ar]=المهام المتقدمة
+Icon=org.danaos.batch
+Exec=dana-suite batch
+Categories=Utility;
+Terminal=false
+StartupNotify=true

@@ -153,7 +153,7 @@ QIcon styledGlyph(const QString &name, int size, const QString &style, QColor ac
         {"Notes", {"#ffbc67", "#d14d31"}}, {"Settings", {"#657db2", "#202a58"}},
         {"Capture", {"#ff7878", "#a12e74"}}, {"Software", {"#27ccb9", "#07676e"}},
         {"Preview", {"#ab8cff", "#503c9b"}}, {"Disks", {"#358ca7", "#183665"}},
-        {"Trash", {"#f0f6ff", "#8093a9"}}};
+        {"Camera", {"#20bfba", "#26377c"}}, {"Trash", {"#f0f6ff", "#8093a9"}}};
     if (!folder) {
         auto tones = colors.value(name, {QColor("#66758c"), QColor("#191f2c")});
         QColor top = tones.first, bottom = tones.second;
@@ -371,6 +371,16 @@ QIcon styledGlyph(const QString &name, int size, const QString &style, QColor ac
         hills.quadTo(-19, 16, -19, 13);
         p.fillPath(hills, pick("#125b79"));
         p.restore();
+    } else if (name == "Camera") {
+        p.setPen(Qt::NoPen);
+        p.setBrush(white);
+        p.drawRoundedRect(QRectF(21, 13, 22, 13), 5, 5);
+        p.drawRoundedRect(QRectF(8, 19, 48, 31), 8, 8);
+        disc(32, 34, 13, pick("#123560"));
+        disc(32, 34, 10, grad(pick("#18cdc5"), pick("#3455a8"), 24, 44));
+        disc(32, 34, 6, pick("#102049"));
+        disc(29, 30, 3, white);
+        disc(49, 25, 2, pick("#129d9a"));
     } else if (name == "Capture") {
         for (int i = 0; i < 4; ++i) {
             p.save();
@@ -456,7 +466,7 @@ void exportLauncherIcons() {
     auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/danaos/icons";
     if (!QDir().mkpath(dir))
         return;
-    for (auto name : {"Apps", "Settings", "Capture", "Disks", "Software", "Preview", "Notes", "Delver",
+    for (auto name : {"Apps", "Settings", "Capture", "Camera", "Disks", "Software", "Preview", "Notes", "Delver",
                       "Terminal", "TerminalClient", "TerminalServer"}) {
         QSaveFile out(dir + "/org.danaos." + name + ".png");
         if (out.open(QIODevice::WriteOnly) && glyph(name, 128).pixmap(128).save(&out, "PNG"))

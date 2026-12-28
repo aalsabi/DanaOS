@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Weather
+Name[ar]=طقس دانة
+Icon=org.danaos.weather
+Exec=dana-suite weather
+Categories=Utility;
+Terminal=false
+StartupNotify=true

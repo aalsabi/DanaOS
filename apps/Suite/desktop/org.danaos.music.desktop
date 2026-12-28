@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Music
+Name[ar]=موسيقى دانة
+Icon=org.danaos.music
+Exec=dana-suite music
+Categories=AudioVideo;
+Terminal=false
+StartupNotify=true

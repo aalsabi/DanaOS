@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Name[ar]=حاسبة دانة
+Icon=org.danaos.calculator
+Exec=dana-suite calculator
+Categories=Utility;
+Terminal=false
+StartupNotify=true

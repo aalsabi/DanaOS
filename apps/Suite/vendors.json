@@ -1,0 +1,62 @@
+{
+  "bluebubbles-app.tar.gz": {
+    "sha256": "10d52a9c1f9180ec8ae2e180bf9d52070f39d6f4d4da63526ca7ba1406603150",
+    "size": 32951641,
+    "url": "https://github.com/BlueBubblesApp/bluebubbles-app/releases/download/v2.1.6%2Bdesktop.96/bluebubbles-linux-x86_64.tar.gz"
+  },
+  "brave-keyring.deb": {
+    "sha256": "9ea8725ad4241e4d30bc31b0d5213c7ce24b1dcd5247875b2de1bcba8c4e9b00",
+    "size": 8180,
+    "url": "https://brave-browser-apt-release.s3.brave.com/pool/main/b/brave-keyring/brave-keyring_1.20-1.deb"
+  },
+  "brave.deb": {
+    "sha256": "b42cd44a50005c4bae9779ce6376051336722da3de0672fb5260d9c472a0cb25",
+    "size": 160326596,
+    "url": "https://brave-browser-apt-release.s3.brave.com/pool/main/b/brave-browser/brave-browser_1.101.68_amd64.deb"
+  },
+  "deckcraft.deb": {
+    "sha256": "dd2087429a1523dcec8b40bcf488b9d168f34732629a229903ffa145eb36e690",
+    "size": 139849580,
+    "url": "https://github.com/storytold/deckcraft/releases/download/v0.21.0/deckcraft-0.21.0-linux-x86_64.deb"
+  },
+  "filmcraft.deb": {
+    "sha256": "3644393db48d52ce300378ccbae477dd05d0c939b7503cd63b2c588aba8cba81",
+    "size": 123171272,
+    "url": "https://github.com/storytold/filmcraft/releases/download/v0.21.1/filmcraft-0.21.1-linux-x86_64.deb"
+  },
+  "gridcraft.deb": {
+    "sha256": "d1ef4643993a770c53bb9b884550dd991c79ba7e8f41174750b8769c6c062958",
+    "size": 64781604,
+    "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.deb"
+  },
+  "kaller.tgz": {
+    "sha256": "ef87299f188140ad929b9b8bf9b320ca6abac8affe99d69905adcd086dc628ca",
+    "size": 408673,
+    "url": "https://codeload.github.com/AminBlg/kaller/tar.gz/refs/tags/v0.2.1"
+  },
+  "mailcraft.deb": {
+    "sha256": "24f4607799edd18234e91781dcc64f674f6734e1d98d4e22ef8cb4c2bb931103",
+    "size": 58118864,
+    "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-x86_64.deb"
+  },
+  "scrcpy.tar.gz": {
+    "sha256": "b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d",
+    "size": 18213104,
+    "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-linux-x86_64-v5.2.tar.gz"
+  },
+  "soundcraft.deb": {
+    "sha256": "8e568993a46d357abe7f943f8584d239484828f070eb2dbc6ebc2f1d9f6c750e",
+    "size": 30326376,
+    "url": "https://github.com/storytold/soundcraft/releases/download/v0.21.0/soundcraft-0.21.0-linux-x86_64.deb"
+  },
+  "tradingview.deb": {
+    "sha256": "2ade65f490a4b635715275efec72c64304a15154b4ee5843f7ddb3b3c8bb63d7",
+    "size": 139373424,
+    "url": "https://tvd-packages.tradingview.com/ubuntu/stable/pool/multiverse/t/tradingview/jammy/tradingview-3.5.1-1_amd64.deb"
+  },
+  "wordcraft.deb": {
+    "sha256": "ca0923d20b50fe2d56a7ac2b663d11375200068e4d8e58816267c4759defa19b",
+    "size": 181516696,
+    "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.deb"
+  }
+}

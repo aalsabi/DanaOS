@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Find Devices
+Name[ar]=العثور
+Icon=org.danaos.find
+Exec=dana-suite find
+Categories=Network;
+Terminal=false
+StartupNotify=true

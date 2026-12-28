@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Messages
+Name[ar]=الرسائل
+Icon=org.danaos.messages
+Exec=dana-suite messages
+Categories=Network;
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Import and Scan
+Name[ar]=استيراد الصور والمسح الضوئي
+Icon=org.danaos.import
+Exec=dana-suite import
+Categories=Graphics;
+Terminal=false
+StartupNotify=true

@@ -905,6 +905,19 @@ Frame *settings(QString page) {
     push(reader, tr2("Disable screen reader", "إيقاف قارئ الشاشة"), [=] {
         setReader(false);
     })->setObjectName("readerOff");
+    auto vision = panel(section["access"]);
+    auto visionStatus = label("");
+    visionStatus->hide();
+    push(vision, tr2("Open Magnifier", "فتح المكبّر"), [=] {
+        if (!QProcess::startDetached(QCoreApplication::applicationDirPath() + "/dana-camera",
+                                     {"--magnifier"})) {
+            visionStatus->setText(tr2("Unable to open Dana Camera.", "تعذّر فتح كاميرا دانة."));
+            visionStatus->show();
+        } else {
+            visionStatus->hide();
+        }
+    })->setObjectName("openMagnifier");
+    vision->addWidget(visionStatus);
     links(section["access"], {"appearance", "displays"});
     QObject::connect(scale, &QSpinBox::valueChanged, w, [=](int value) {
         prefs().setValue("textScale", value / 100.);
@@ -963,6 +976,17 @@ Frame *settings(QString page) {
     auto system = section["system"];
     presentation(system, glyph("Settings", 128), tr2("DanaOS", "دانة"), QSysInfo::prettyProductName());
     auto hardware = group(system);
+    auto suiteButton = [=](QBoxLayout *parent, QString title, QString key) {
+        push(parent, title, [key]{ QProcess::startDetached("dana-suite",{key}); });
+    };
+    suiteButton(hardware, tr2("Full system report", "تقرير النظام الكامل"), "hardware");
+    suiteButton(general, tr2("Migration Assistant", "مساعد النقل"), "migration");
+    suiteButton(printers, tr2("Print Center", "مركز الطباعة"), "print");
+    suiteButton(vision, tr2("Voice and accessibility", "النطق وإعدادات القارئ"), "reader");
+    suiteButton(section["displays"], tr2("Color profiles", "ملفات الألوان"), "profiles");
+    suiteButton(section["sound"], tr2("Audio and MIDI", "الصوت وMIDI"), "midi");
+    suiteButton(section["bluetooth"], tr2("Send a file", "إرسال ملف"), "bluetooth");
+    suiteButton(section["network"], tr2("Directory services", "خدمات الدليل"), "directory");
     detailRow(hardware, tr2("Computer name", "اسم الكمبيوتر"), QSysInfo::machineHostName());
     QFile cpu("/proc/cpuinfo");
     if (cpu.open(QIODevice::ReadOnly)) {

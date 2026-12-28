@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Font Book
+Name[ar]=دفتر الخطوط
+Icon=org.danaos.fonts
+Exec=dana-suite fonts
+Categories=Utility;
+Terminal=false
+StartupNotify=true

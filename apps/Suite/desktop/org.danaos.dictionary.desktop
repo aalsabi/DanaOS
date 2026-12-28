@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dictionary
+Name[ar]=قاموس دانة
+Icon=org.danaos.dictionary
+Exec=dana-suite dictionary
+Categories=Office;
+Terminal=false
+StartupNotify=true

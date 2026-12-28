@@ -1,0 +1,133 @@
+set -eu
+test "$(systemd-detect-virt)" = kvm
+test -e /opt/qa/qa.service
+test "$(id -u)" != 0
+cd "$HOME"
+echo EXTRA-START
+export PYTHONUNBUFFERED=1
+python3 - <<'PY'
+from pathlib import Path
+from subprocess import run,check_output,check_call
+from pypdf import PdfReader
+from PIL import Image,ImageDraw
+import json,hashlib,tempfile,traceback,io,base64,gettext
+svc='/usr/libexec/danaos/suite-services'
+home=Path.home()
+def worker(*args,data=None,fail=False):
+    if isinstance(data,(list,dict)):data=json.dumps(data,ensure_ascii=False).encode()
+    p=run([svc,*args],capture_output=True,input=data,timeout=115)
+    if fail:
+        assert p.returncode
+        return
+    assert p.returncode==0,p.stderr[:250]
+    return p.stdout.decode().strip()
+def check(fn):
+    try:
+        fn()
+        print("PASS-EXTRA",fn.__name__)
+    except Exception:
+        print("FAIL-EXTRA",fn.__name__)
+        traceback.print_exc()
+@check
+def local_journal():
+    x=dict(date='2026-11-28',mood='sun',html='private entry للاختبار',password='demo secret only',revision='')
+    token=json.loads(worker('seal',data=x))["revision"]
+    y=json.loads(worker("unlock",data=x))
+    assert y['html']==x['html'] and y['revision']==token
+    worker("unlock",data={**x,'password':'incorrect'},fail=True)
+    worker("seal",data=x,fail=True)
+    worker('seal',data={**x,'html':'new','revision':token})
+    assert json.loads(worker('unlock',data=x))['html']=='new'
+    b=(home/'.local/share/danaos/suite/private/2026-11-28.dnj').read_bytes()
+    assert b'demo secret' not in b and b'private entry' not in b
+@check
+def contact_cards():
+    cards=[['دانة, اختبار','+9660000000','qa@example.invalid'],['A; B','123','']]
+    f=str(home/'test.vcf')
+    worker('vcard','export',f,data=cards)
+    assert json.loads(worker('vcard','import',f))==cards
+    worker('vcard','export',f,data=cards,fail=True)
+@check
+def speech():
+    check_call(['espeak-ng','-v','en','-s','130','-w','test-speech.wav','This is a test of the new computer system.'])
+    text=worker('dictate','en',str(home/'test-speech.wav')); print("TRANSCRIPT",text[:170])
+    assert len(text)>5 and ('test' in text.lower() or 'system' in text.lower())
+@check
+def kaller():
+    t=gettext.translation('kaller','/usr/share/locale',['ar'])
+    assert sum(any('\u0600'<=c<='\u06ff' for c in s) for s in t._catalog.values())>=130
+@check
+def ui():
+    v=json.loads(worker('ui-translate',data=['File','Add account','Slide show','Show me my documents']))
+    print('Translated',v)
+    assert v[:3]==['ملف','إضافة حساب','عرض الشرائح'] and any('\u0600'<=c<='\u06ff' for c in v[3])
+@check
+def audio_tags():
+    f=str(home/'fixture.flac')
+    check_call(['ffmpeg','-loglevel','error','-i','test-speech.wav','-metadata','artist=دانة','-metadata','album=QA',f])
+    values=json.loads(worker('metadata',data=[f]))
+    assert values[f]["artist"]=='دانة' and values[f]["album"]=='QA'
+@check
+def fonts():
+    font=str(next(Path('/usr/share/fonts').rglob("*.ttf")))
+    worker('font',font)
+    v=Path(font).name;out=home/'.local/share/fonts'/v
+    assert out.is_file()
+    worker("font-enable",v,"0")
+    assert not out.exists()
+    worker("font-enable",v,"1")
+    assert out.is_file()
+    worker("font-enable","../"+v,"0",fail=True)
+@check
+def graph():
+    a=Path(worker('plot','sin(x)','3D','8','0')).read_bytes()
+    b=Path(worker('plot','sin(x)','3D','8','65')).read_bytes()
+    assert a!=b
+@check
+def pdf_overlay():
+    # A minimal PDF with a real text object and a searchable standard font.
+    objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+          b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] /Contents 4 0 R /Resources << /Font << /F0 5 0 R >> >> >>"]
+    cmd=b"BT /F0 17 Tf 75 230 Td (DanaSearchableText) Tj ET"
+    objs+=[b"<< /Length %d >>\nstream\n"%len(cmd)+cmd+b"\nendstream",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    raw=b"%PDF-1.4\n"
+    refs=[]
+    for i,obj in enumerate(objs):
+        refs.append(len(raw))
+        raw+=b"%d 0 obj\n"%(i+1)+obj+b"\nendobj\n"
+    offset=len(raw)
+    raw+=b"xref\n0 6\n0000000000 65535 f \n"+b"".join(b"%010d 00000 n \n"%v for v in refs)
+    raw+=b"trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n%d\n"%offset+b"%%EOF\n"
+    (home/'original.pdf').write_bytes(raw)
+    original=home/'original.pdf'
+    text=PdfReader(original).pages[0].extract_text()
+    assert 'Dana' in text
+    stamp=io.BytesIO();Image.new("RGB",(500,500),"orange").save(stamp,format="PDF")
+    dest=home/'marked.pdf';worker("pdfoverlay",str(original),"1",str(dest),data=stamp.getvalue())
+    assert 'Dana' in PdfReader(dest).pages[0].extract_text()
+    assert original.read_bytes()!=dest.read_bytes()
+@check
+def audio_video():
+    raw=bytes([10,50,120])*(960*540*24)
+    p=run(['ffmpeg','-hide_banner','-loglevel','error','-f','rawvideo','-pixel_format','rgb24','-video_size','960x540','-framerate','15','-i','pipe:0','-f','pulse','-i','default','-map','0:v','-map','1:a','-c:v','libvpx','-deadline','realtime','-threads','3','-c:a','libopus','-shortest','-f','webm','pipe:1'],input=raw,capture_output=True,timeout=15)
+    assert p.returncode==0,p.stderr
+    data=check_output(['ffprobe','-v','error','-show_entries','stream=codec_name','-of','csv=p=0','pipe:0'],input=p.stdout)
+    print("CAMERA-ENCODE",data);assert b'vp8' in data and b'opus' in data
+@check
+def dependencies():
+    import shutil
+    missing=[]
+    for name in ('blueman-services','blueman-sendto','kaller','xtigervncviewer','uxplay','keepassxc','vlc','avahi-browse','scanimage','lpstat','pw-link','colormgr','brave-browser','/opt/scrcpy/adb','/opt/scrcpy/scrcpy','/opt/bluebubbles/bluebubbles','realm','orca','playerctl','espeak-ng','gphoto2','mailcraft','gio'):
+        if not shutil.which(name):missing.append(name)
+    print("OPTIONAL-MISSING",missing)
+    assert not missing
+@check
+def phones():
+    val=check_output(['/opt/scrcpy/adb','devices'],timeout=10)
+    assert b'List of devices' in val
+    check_call(['/opt/scrcpy/adb','kill-server'])
+@check
+def local_discovery():
+    print('SHARES',worker("nearby"))
+PY
+echo EXTRA-END

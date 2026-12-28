@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Migration Assistant
+Name[ar]=مساعد النقل
+Icon=org.danaos.migration
+Exec=dana-suite migration
+Categories=System;
+Terminal=false
+StartupNotify=true

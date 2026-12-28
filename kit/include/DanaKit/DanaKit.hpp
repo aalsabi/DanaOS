@@ -8,7 +8,7 @@ struct Action {
     String id, menu, label, shortcut;
     std::function<void()> invoke;
 };
-enum class Tool { Delver, Notes, Preview, Settings, Capture, Software, Disks };
+enum class Tool { Delver, Notes, Preview, Settings, Capture, Software, Disks, Camera };
 class Application {
     struct Impl;
     std::unique_ptr<Impl> impl;

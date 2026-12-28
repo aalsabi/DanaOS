@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Script Editor
+Name[ar]=محرّر السكربتات
+Icon=org.danaos.script
+Exec=dana-suite script
+Categories=Development;
+Terminal=false
+StartupNotify=true

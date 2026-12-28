@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Maps
+Name[ar]=خرائط دانة
+Icon=org.danaos.maps
+Exec=dana-suite maps
+Categories=Network;
+Terminal=false
+StartupNotify=true

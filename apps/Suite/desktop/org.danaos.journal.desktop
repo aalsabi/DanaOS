@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Journal
+Name[ar]=يوميات دانة
+Icon=org.danaos.journal
+Exec=dana-suite journal
+Categories=Office;
+Terminal=false
+StartupNotify=true

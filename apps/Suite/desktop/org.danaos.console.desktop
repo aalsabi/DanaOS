@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Console
+Name[ar]=سجلات دانة
+Icon=org.danaos.console
+Exec=dana-suite console
+Categories=System;
+Terminal=false
+StartupNotify=true

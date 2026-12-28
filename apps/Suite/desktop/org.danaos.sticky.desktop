@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sticky Notes
+Name[ar]=الملصقات
+Icon=org.danaos.sticky
+Exec=dana-suite sticky
+Categories=Office;
+Terminal=false
+StartupNotify=true

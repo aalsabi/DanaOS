@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Sharing
+Name[ar]=مشاركة الشاشة
+Icon=org.danaos.sharing
+Exec=dana-suite sharing
+Categories=Network;
+Terminal=false
+StartupNotify=true

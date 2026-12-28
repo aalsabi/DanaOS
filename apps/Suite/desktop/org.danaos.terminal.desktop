@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[ar]=طرفية دانة
+Icon=org.danaos.terminal
+Exec=dana-suite terminal
+Categories=System;
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kaller
+Name[ar]=الهاتف
+Icon=org.danaos.phone
+Exec=dana-suite phone
+Categories=Network;
+Terminal=false
+StartupNotify=true

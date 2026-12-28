@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calls
+Name[ar]=مكالمات دانة
+Icon=org.danaos.calls
+Exec=dana-suite calls
+Categories=Network;
+Terminal=false
+StartupNotify=true

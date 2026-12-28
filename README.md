@@ -4,7 +4,7 @@
 
 **سطح مكتب عربي وإنجليزي مبني على دبيان 13**
 
-[موقع دانة](https://aalsabi.github.io/DanaOS/) · [English](README.en.md) · [دليل البناء](docs/BUILD.md#ar) · [حالة المشروع](STATUS.md) · [حزم التحديث](https://github.com/aalsabi/DanaOS/tree/dana-updates)
+[موقع دانة](https://aalsabi.github.io/DanaOS/) · [English](README.en.md) · [دليل البناء](docs/BUILD.md#ar) · [حالة المشروع](STATUS.md) · [حزم التحديث](https://github.com/aalsabi/DanaOS/tree/dana-updates) · [خطة التطبيقات](docs/applications.md)
 
 <a href="https://aalsabi.github.io/DanaOS/"><img src="website/img/files-ar.png" width="800" alt="نافذة الملفات العربية في دانة"></a>
 

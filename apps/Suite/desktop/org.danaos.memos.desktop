@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Voice Memos
+Name[ar]=مذكرات دانة الصوتية
+Icon=org.danaos.memos
+Exec=dana-suite memos
+Categories=AudioVideo;
+Terminal=false
+StartupNotify=true

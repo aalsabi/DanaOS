@@ -1,0 +1,18 @@
+#!/bin/bash
+# Offline staging. Arguments are source tarball and multilingual tiny model.
+set -euo pipefail
+[[ $# == 3 && ! -e "$3" && "$3" != / ]] || exit 2
+[[ $(sha256sum < "$1"|cut -d' ' -f1) == 166140e9a6d8a36f787a2bd77f8f44dd64874f12dd8359ff7c1f4f9acb86202e ]]
+[[ $(sha256sum < "$2"|cut -d' ' -f1) == be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21 ]]
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/src"
+tar -xzf "$1" --strip-components=1 --no-same-owner -C "$work/src"
+cmake -S "$work/src" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_BMI2=OFF -DGGML_SSE42=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_CURL=OFF
+cmake --build "$work/build" --target whisper-cli --parallel "${JOBS:-3}"
+mkdir -p "$3/usr/share/danaos/speech" "$3/usr/share/locale/ar/LC_MESSAGES"
+install -Dm755 "$work/build/bin/whisper-cli" "$3/usr/libexec/danaos/whisper-cli"
+install -m644 "$2" "$3/usr/share/danaos/speech/ggml-tiny.bin"
+install -m644 "$work/src/LICENSE" "$3/usr/share/danaos/speech/LICENSE"
+msgfmt -o "$3/usr/share/locale/ar/LC_MESSAGES/kaller.mo" "$repo/integrations/locale/kaller-ar.po"

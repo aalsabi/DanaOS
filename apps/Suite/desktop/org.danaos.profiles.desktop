@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Color Profiles
+Name[ar]=إدارة الألوان
+Icon=org.danaos.profiles
+Exec=dana-suite profiles
+Categories=Graphics;
+Terminal=false
+StartupNotify=true

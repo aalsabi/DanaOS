@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+Name[ar]=ساعة دانة
+Icon=org.danaos.clock
+Exec=dana-suite clock
+Categories=Utility;
+Terminal=false
+StartupNotify=true

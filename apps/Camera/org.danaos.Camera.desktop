@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Dana Camera
+Name[ar]=كاميرا دانة
+Comment=Take photos, magnify objects and read printed text
+Comment[ar]=التقاط الصور وتكبير الأشياء وقراءة النص المطبوع
+Exec=dana-camera
+Icon=org.danaos.Camera
+Categories=AudioVideo;Photography;Qt;
+Terminal=false
+StartupNotify=true
+Actions=Magnifier;
+
+[Desktop Action Magnifier]
+Name=Magnifier
+Name[ar]=المكبّر
+Exec=dana-camera --magnifier

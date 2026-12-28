@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Directory Services
+Name[ar]=خدمات الدليل
+Icon=org.danaos.directory
+Exec=dana-suite directory
+Categories=System;
+Terminal=false
+StartupNotify=true

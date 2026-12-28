@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DVD Player
+Name[ar]=مشغّل أقراص الفيديو
+Icon=org.danaos.dvd
+Exec=dana-suite dvd
+Categories=AudioVideo;
+Terminal=false
+StartupNotify=true

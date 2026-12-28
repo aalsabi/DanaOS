@@ -393,7 +393,7 @@ class NativeTests : public QObject {
             b->click();
             QSet<QByteArray> shapes;
             for (auto key :
-                 {"Delver", "Apps", "Settings", "Notes", "Capture", "Preview", "Software", "Disks"}) {
+                 {"Delver", "Apps", "Settings", "Notes", "Capture", "Camera", "Preview", "Software", "Disks"}) {
                 auto img = glyph(key, 128).pixmap(128).toImage();
                 auto cached = QImage(root.filePath(QString("danaos/icons/org.danaos.%1.png").arg(key)));
                 QVERIFY2(!cached.isNull(), key);
@@ -408,7 +408,7 @@ class NativeTests : public QObject {
                 if (QString(key) == "Settings")
                     variants.insert(digest);
             }
-            QCOMPARE(shapes.size(), 8);
+            QCOMPARE(shapes.size(), 9);
         }
         QCOMPARE(variants.size(), 4);
         QSet<QByteArray> terminals;
@@ -726,6 +726,7 @@ class NativeTests : public QObject {
             auto stack = w->findChild<QStackedWidget *>("settingsPages");
             auto side = w->findChild<QListWidget *>("settingsSidebar");
             QVERIFY(stack && side);
+            QVERIFY(w->findChild<QPushButton *>("openMagnifier"));
             auto current = [&] { return stack->currentWidget()->objectName(); };
             auto shots = qEnvironmentVariable("DANA_SETTINGS_SHOTS");
             if (!shots.isEmpty()) {
@@ -1372,12 +1373,23 @@ esac
     }
     void softwareSelection() {
         auto order = prefs().value("preferredLanguages");
+        auto previous = prefs().value("arabic");
+        auto overrides = prefs().value("appLanguages");
         auto restoreLanguage = qScopeGuard([&] {
-            prefs().remove("appLanguages");
+            if (previous.isValid())
+                prefs().setValue("arabic", previous);
+            else
+                prefs().remove("arabic");
+            if (overrides.isValid())
+                prefs().setValue("appLanguages", overrides);
+            else
+                prefs().remove("appLanguages");
             if (order.isValid())
                 prefs().setValue("preferredLanguages", order);
         });
         prefs().remove("preferredLanguages");
+        prefs().remove("appLanguages");
+        prefs().remove("arabic");
         QTemporaryDir bin;
         QFile tool(bin.filePath("flatpak"));
         QVERIFY(tool.open(QIODevice::WriteOnly));
@@ -1424,6 +1436,15 @@ esac
         QCOMPARE(capture.readAll(), "run --user org.test.Example");
         capture.close();
         QVERIFY(capture.remove());
+        // Older installations only wrote the Arabic toggle.
+        prefs().setValue("arabic", true);
+        launch->click();
+        QTRY_VERIFY(capture.size() > 0);
+        QVERIFY(capture.open(QIODevice::ReadOnly));
+        QCOMPARE(capture.readAll(), "run --user --env=LANGUAGE=ar:en --unset-env=LC_ALL --env=LANG=ar_SA.UTF-8 --env=LC_MESSAGES=ar_SA.UTF-8 org.test.Example");
+        capture.close();
+        QVERIFY(capture.remove());
+        prefs().remove("arabic");
         prefs().setValue("preferredLanguages", QStringList{"en", "ar"});
         prefs().setValue("appLanguages", QStringList{"org.test.Example=ar"});
         launch->click();

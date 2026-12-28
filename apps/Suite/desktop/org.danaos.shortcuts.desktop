@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shortcuts
+Name[ar]=اختصارات دانة
+Icon=org.danaos.shortcuts
+Exec=dana-suite shortcuts
+Categories=Utility;
+Terminal=false
+StartupNotify=true

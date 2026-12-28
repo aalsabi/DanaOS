@@ -533,7 +533,7 @@ struct Program {
 };
 QList<Program> programs() {
     QList<Program> entries;
-    for (QString name : {"Delver", "Notes", "Preview", "Capture", "Software", "Disks", "Settings"}) {
+    for (QString name : {"Delver", "Notes", "Preview", "Capture", "Camera", "Software", "Disks", "Settings"}) {
         QString id = "org.danaos." + name;
         auto title = name == "Settings"  ? "System Settings"
                      : name == "Disks"   ? "Disk Utility"

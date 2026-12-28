@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Name[ar]=محرّر دانة
+Icon=org.danaos.editor
+Exec=dana-suite editor
+Categories=Utility;
+Terminal=false
+StartupNotify=true

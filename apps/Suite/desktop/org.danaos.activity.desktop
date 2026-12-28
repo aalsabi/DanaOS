@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Activity Monitor
+Name[ar]=مراقب النشاط
+Icon=org.danaos.activity
+Exec=dana-suite activity
+Categories=System;
+Terminal=false
+StartupNotify=true

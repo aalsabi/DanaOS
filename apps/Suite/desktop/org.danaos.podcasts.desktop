@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Podcasts
+Name[ar]=بودكاست دانة
+Icon=org.danaos.podcasts
+Exec=dana-suite podcasts
+Categories=AudioVideo;
+Terminal=false
+StartupNotify=true

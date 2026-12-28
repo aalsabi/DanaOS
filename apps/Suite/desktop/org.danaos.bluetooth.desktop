@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth Exchange
+Name[ar]=تبادل الملفات بالبلوتوث
+Icon=org.danaos.bluetooth
+Exec=dana-suite bluetooth
+Categories=Network;
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Dana Reminders
+Name[ar]=تنبيهات دانة
+Exec=dana-suite --alarms
+OnlyShowIn=DanaOS;
+NoDisplay=true

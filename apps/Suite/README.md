@@ -1,0 +1,11 @@
+# Dana applications
+
+The shared executable uses DanaKit and its private Qt 6 backend in kit/backend/qt/suite. Install libvlc-dev and libqtermwidget-dev in the build environment. Run catalogue.py after editing entries.tsv to refresh desktop entries and scalable icons. The UI is selected by the first argument, for example `dana-suite calendar`. Personal data is stored in the current account. Journal files are ordinary HTML, so do not treat them as a password vault.
+
+The local test image uses the amd64 packages and downloads pinned in vendors.json in addition to the Debian package list. Keep vendor software out of the public package archive. Preserve upstream licensing and review redistribution rights before publishing an installation image.
+
+For an equivalent private image, verify each file and use the original debs in the disposable image build. Extract the BlueBubbles bundle under /opt/bluebubbles and the scrcpy directory contents under /opt/scrcpy. Build Kaller from its source tarball with Qt 6, KDE Frameworks 6 and Kirigami. Stage its stripped install tree at /usr and include its source in /usr/src. Keep group and other write permissions off the TradingView installation. Copy the pinned React and Excalidraw production bundles and excalidraw-assets alongside the local board HTML in integrations/excalidraw under /usr/share/danaos/board, retaining their license notices. Application launchers use the system executables and browser, without embedded credentials.
+
+tests/suite-vm.cpp is a separate integration harness for the disposable DanaOS guest. It must never be installed in a release. It uses an isolated home in the live environment, a generated sample photo and the guest's Qt test library.
+
+The studio CPU bundle is [upstream build 400a530 for Linux x64](https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1352-400a530/sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64.zip). Run stage-studio.py with the ZIP path and a fresh staging directory. It checks the upstream hash, retains license files and installs no server. The optional SD 1.5 weights are not in the image. The user can review the model card and choose to download verified weights into their own data directory. Image generation uses local files.

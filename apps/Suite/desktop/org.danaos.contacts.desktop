@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Contacts
+Name[ar]=جهات الاتصال
+Icon=org.danaos.contacts
+Exec=dana-suite contacts
+Categories=Office;
+Terminal=false
+StartupNotify=true

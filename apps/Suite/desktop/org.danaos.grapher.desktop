@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Grapher
+Name[ar]=راسم المعادلات
+Icon=org.danaos.grapher
+Exec=dana-suite grapher
+Categories=Education;
+Terminal=false
+StartupNotify=true

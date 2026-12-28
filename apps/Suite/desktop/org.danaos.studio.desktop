@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Image Studio
+Name[ar]=استوديو دانة
+Icon=org.danaos.studio
+Exec=dana-suite studio
+Categories=Graphics;
+Terminal=false
+StartupNotify=true

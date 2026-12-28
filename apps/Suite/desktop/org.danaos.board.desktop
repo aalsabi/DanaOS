@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Excalidraw
+Name[ar]=السبورة
+Icon=org.danaos.board
+Exec=dana-suite board
+Categories=Graphics;
+Terminal=false
+StartupNotify=true

@@ -4,7 +4,7 @@
 
 **An Arabic and English desktop built on Debian 13**
 
-[Website](https://aalsabi.github.io/DanaOS/?lang=en) · [العربية](README.md) · [Build guide](docs/BUILD.md#en) · [Project status](STATUS.md#en) · [Update packages](https://github.com/aalsabi/DanaOS/tree/dana-updates)
+[Website](https://aalsabi.github.io/DanaOS/?lang=en) · [العربية](README.md) · [Build guide](docs/BUILD.md#en) · [Project status](STATUS.md#en) · [Update packages](https://github.com/aalsabi/DanaOS/tree/dana-updates) · [App choices in Arabic](docs/applications.md)
 
 <a href="https://aalsabi.github.io/DanaOS/?lang=en"><img src="website/img/files-en.png" width="800" alt="The DanaOS file manager in English"></a>
 

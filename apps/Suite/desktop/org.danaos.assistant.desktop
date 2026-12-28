@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dana Assistant
+Name[ar]=مساعد دانة
+Icon=org.danaos.assistant
+Exec=dana-suite assistant
+Categories=Utility;
+Terminal=false
+StartupNotify=true

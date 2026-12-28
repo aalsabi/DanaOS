@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Exec=dana-suite translate-ui
+Name=Interface Translator
+Name[ar]=ترجمة واجهات البرامج
+Icon=accessories-dictionary
+Categories=Utility;Translation;
+Terminal=false

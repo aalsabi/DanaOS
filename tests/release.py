@@ -83,7 +83,7 @@ class Release(unittest.TestCase):
             self.assertEqual(fetch(old),old)
 
     def test_version_floor(self):
-        for bad in ('1.0.0~rebuild1','1.0.0~rebuild11','1.0.0~rebuild012','../bad'):
+        for bad in ('1.0.0~rebuild1','1.0.0~rebuild11','1.0.0~rebuild12','1.0.0~rebuild012','../bad'):
             p=subprocess.run([root/'tools/release-version'],env=dict(os.environ,DANA_PACKAGE_VERSION=bad),
                              capture_output=True)
             self.assertNotEqual(p.returncode,0,bad)

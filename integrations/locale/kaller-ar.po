@@ -1,0 +1,501 @@
+msgid ""
+msgstr ""
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=6; plural=n==0?0:n==1?1:n==2?2:n%100>=3&&n%100<=10?3:n%100>=11?4:5;\n"
+
+msgid "Kaller"
+msgstr "الهاتف"
+
+msgid "Make and receive phone calls through a paired Bluetooth phone"
+msgstr "إجراء المكالمات واستقبالها عبر هاتف مقترن بالبلوتوث"
+
+msgid "A phone number or tel: URL to dial"
+msgstr "رقم الهاتف أو رابط الاتصال"
+
+msgid "Hang up"
+msgstr "إنهاء المكالمة"
+
+msgid "Incoming call"
+msgstr "مكالمة واردة"
+
+msgid "%1 call in progress"
+msgid_plural "%1 calls in progress"
+msgstr[0] "المكالمات الجارية (%1)"
+msgstr[1] "المكالمات الجارية (%1)"
+msgstr[2] "المكالمات الجارية (%1)"
+msgstr[3] "المكالمات الجارية (%1)"
+msgstr[4] "المكالمات الجارية (%1)"
+msgstr[5] "المكالمات الجارية (%1)"
+
+msgid "No phone connected"
+msgstr "لا يوجد هاتف متصل"
+
+msgid "No calls"
+msgstr "لا توجد مكالمات"
+
+msgctxt "application and phone"
+msgid "Kaller · %1"
+msgstr "الهاتف · %1"
+
+msgid "Import vCard…"
+msgstr "استيراد بطاقة اتصال…"
+
+msgid "Load contacts from KDE Connect"
+msgstr "تحميل جهات الاتصال من KDE Connect"
+
+msgid "Export vCard…"
+msgstr "تصدير بطاقة اتصال…"
+
+msgid "Settings"
+msgstr "الإعدادات"
+
+msgid "Hide to tray"
+msgstr "إخفاء في شريط النظام"
+
+msgid "Quit"
+msgstr "إنهاء"
+
+msgid "Bluetooth settings…"
+msgstr "إعدادات البلوتوث…"
+
+msgid "About Kaller"
+msgstr "حول الهاتف"
+
+msgctxt "@title:menu"
+msgid "&File"
+msgstr "&ملف"
+
+msgctxt "@title:menu"
+msgid "&Device"
+msgstr "&الجهاز"
+
+msgctxt "@title:menu"
+msgid "&Help"
+msgstr "م&ساعدة"
+
+msgctxt "call state"
+msgid "Incoming"
+msgstr "واردة"
+
+msgctxt "call state"
+msgid "Waiting"
+msgstr "بانتظار الرد"
+
+msgctxt "call state"
+msgid "Dialling"
+msgstr "جارٍ الاتصال"
+
+msgctxt "call state"
+msgid "Ringing"
+msgstr "يرنّ"
+
+msgctxt "call state"
+msgid "Active"
+msgstr "نشطة"
+
+msgctxt "call state"
+msgid "On hold"
+msgstr "معلّقة"
+
+msgctxt "call state"
+msgid "Ended"
+msgstr "منتهية"
+
+msgctxt "call length"
+msgid "%1m %2s"
+msgstr "%1 د %2 ث"
+
+msgctxt "call length"
+msgid "%1s"
+msgstr "%1 ث"
+
+msgid "Keypad"
+msgstr "لوحة الأرقام"
+
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+msgid "Recents"
+msgstr "الأخيرة"
+
+msgid "Phone: %1. Choose another phone"
+msgstr "الهاتف %1. اختيار هاتف آخر"
+
+msgid "Phone: %1"
+msgstr "الهاتف %1"
+
+msgctxt "battery percentage"
+msgid "%1%"
+msgstr "%1٪"
+
+msgid "No phone is connected."
+msgstr "لا يوجد هاتف متصل."
+
+msgid "PipeWire telephony is not available."
+msgstr "خدمة المكالمات عبر PipeWire غير متاحة."
+
+msgid "Bluetooth"
+msgstr "البلوتوث"
+
+msgid "The phone refused the command: %1"
+msgstr "رفض الهاتف الأمر %1"
+
+msgid "Sent %1. The network replies on the phone itself."
+msgstr "أُرسل %1. سيظهر رد الشبكة على الهاتف."
+
+msgid "Could not import call history: %1"
+msgstr "تعذر استيراد سجل المكالمات بسبب %1"
+
+msgctxt "call state"
+msgid "%1 (conference)"
+msgstr "%1 (مكالمة جماعية)"
+
+msgid "Answer"
+msgstr "رد"
+
+msgid "Swap the active and held calls"
+msgstr "تبديل المكالمة النشطة والمعلّقة"
+
+msgid "Merge both calls into a conference"
+msgstr "دمج المكالمتين"
+
+msgid "Unmute"
+msgstr "إلغاء الكتم"
+
+msgid "Mute"
+msgstr "كتم"
+
+msgid "Speaker volume"
+msgstr "مستوى صوت السماعة"
+
+msgid "End all"
+msgstr "إنهاء الكل"
+
+msgid "End"
+msgstr "إنهاء"
+
+msgid "End every call"
+msgstr "إنهاء جميع المكالمات"
+
+msgid "End the call"
+msgstr "إنهاء المكالمة"
+
+msgid "Audio on this computer"
+msgstr "الصوت على هذا الحاسوب"
+
+msgid "Audio on the phone (%1)"
+msgstr "الصوت على الهاتف (%1)"
+
+msgid "unknown"
+msgstr "غير معروف"
+
+msgid "Move here"
+msgstr "نقل إلى هنا"
+
+msgid "Move the call audio to this computer"
+msgstr "نقل صوت المكالمة إلى هذا الحاسوب"
+
+msgid "Use the number for %1"
+msgstr "استخدام رقم %1"
+
+msgid "Keys send tones to the call"
+msgstr "ترسل الأزرار نغمات إلى المكالمة"
+
+msgid "Search or enter number"
+msgstr "ابحث أو أدخل رقمًا"
+
+msgid "Search contacts or enter a phone number"
+msgstr "ابحث في جهات الاتصال أو أدخل رقم هاتف"
+
+msgid "Send"
+msgstr "إرسال"
+
+msgid "Call"
+msgstr "اتصال"
+
+msgid "Send the service code you typed"
+msgstr "إرسال رمز الخدمة المكتوب"
+
+msgid "Call the number you typed"
+msgstr "الاتصال بالرقم المكتوب"
+
+msgid "Delete the last digit"
+msgstr "حذف الرقم الأخير"
+
+msgid "Search contacts"
+msgstr "بحث في جهات الاتصال"
+
+msgid "%1 of %2 contacts"
+msgstr "%1 من أصل %2 من جهات الاتصال"
+
+msgid "%1 contact"
+msgid_plural "%1 contacts"
+msgstr[0] "جهات الاتصال (%1)"
+msgstr[1] "جهات الاتصال (%1)"
+msgstr[2] "جهات الاتصال (%1)"
+msgstr[3] "جهات الاتصال (%1)"
+msgstr[4] "جهات الاتصال (%1)"
+msgstr[5] "جهات الاتصال (%1)"
+
+msgid "Load contacts from the phone"
+msgstr "تحميل جهات الاتصال من الهاتف"
+
+msgid "Sorted by last called. Sort by name instead"
+msgstr "الترتيب حسب آخر اتصال. ترتيب حسب الاسم"
+
+msgid "Sorted by name. Sort by last called instead"
+msgstr "الترتيب حسب الاسم. ترتيب حسب آخر اتصال"
+
+msgid "Sorted by last called"
+msgstr "مرتبة حسب آخر اتصال"
+
+msgid "Sorted by name"
+msgstr "مرتبة حسب الاسم"
+
+msgid "Open a vCard file"
+msgstr "فتح ملف جهات اتصال"
+
+msgid "No contacts yet"
+msgstr "لا توجد جهات اتصال"
+
+msgid "Load them from your phone, or open a vCard file."
+msgstr "حمّلها من الهاتف أو افتح ملف بطاقة اتصال."
+
+msgid "Connect a phone to load its contacts."
+msgstr "وصّل الهاتف لتحميل جهات الاتصال."
+
+msgid "No contact matches"
+msgstr "لا توجد جهة اتصال مطابقة"
+
+msgid "You can still call the number as you typed it."
+msgstr "يمكنك الاتصال بالرقم كما كتبته."
+
+msgid "%1, collapse"
+msgstr "%1، طي"
+
+msgid "%1, expand to show %2 number"
+msgid_plural "%1, expand to show %2 numbers"
+msgstr[0] "%1، إظهار الأرقام (%2)"
+msgstr[1] "%1، إظهار الأرقام (%2)"
+msgstr[2] "%1، إظهار الأرقام (%2)"
+msgstr[3] "%1، إظهار الأرقام (%2)"
+msgstr[4] "%1، إظهار الأرقام (%2)"
+msgstr[5] "%1، إظهار الأرقام (%2)"
+
+msgid "%1 number"
+msgid_plural "%1 numbers"
+msgstr[0] "الأرقام (%1)"
+msgstr[1] "الأرقام (%1)"
+msgstr[2] "الأرقام (%1)"
+msgstr[3] "الأرقام (%1)"
+msgstr[4] "الأرقام (%1)"
+msgstr[5] "الأرقام (%1)"
+
+msgid "Call %1"
+msgstr "اتصال بـ %1"
+
+msgid "%1 recent call"
+msgid_plural "%1 recent calls"
+msgstr[0] "المكالمات الأخيرة (%1)"
+msgstr[1] "المكالمات الأخيرة (%1)"
+msgstr[2] "المكالمات الأخيرة (%1)"
+msgstr[3] "المكالمات الأخيرة (%1)"
+msgstr[4] "المكالمات الأخيرة (%1)"
+msgstr[5] "المكالمات الأخيرة (%1)"
+
+msgid "Import call history from the phone"
+msgstr "استيراد سجل المكالمات من الهاتف"
+
+msgid "No recent calls"
+msgstr "لا توجد مكالمات حديثة"
+
+msgid "Calls you make and answer appear here. You can also import the history from your phone."
+msgstr "تظهر هنا المكالمات الصادرة والواردة. يمكنك استيراد السجل من الهاتف."
+
+msgctxt "a missed call"
+msgid "Missed"
+msgstr "فائتة"
+
+msgctxt "call time and length"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+msgid "vCard files (*.vcf)"
+msgstr "بطاقات الاتصال (*.vcf)"
+
+msgid "All files (*)"
+msgstr "كل الملفات (*)"
+
+msgid "Export contacts to a vCard file"
+msgstr "تصدير جهات الاتصال إلى ملف"
+
+msgid "Window"
+msgstr "النافذة"
+
+msgid "Keep running in the tray when the window is closed"
+msgstr "متابعة العمل في شريط النظام بعد إغلاق النافذة"
+
+msgid "Kaller can only announce an incoming call while it is running."
+msgstr "يتطلب إشعار المكالمات الواردة بقاء التطبيق قيد التشغيل."
+
+msgid "Start hidden in the tray"
+msgstr "بدء التشغيل مخفيًا في شريط النظام"
+
+msgid "Notifications"
+msgstr "الإشعارات"
+
+msgid "Incoming calls"
+msgstr "المكالمات الواردة"
+
+msgid "Notify me about incoming calls"
+msgstr "إشعاري بالمكالمات الواردة"
+
+msgid "Missed calls"
+msgstr "المكالمات الفائتة"
+
+msgid "Notify me about missed calls"
+msgstr "إشعاري بالمكالمات الفائتة"
+
+msgid "Ended calls, with their length"
+msgstr "المكالمات المنتهية ومدّتها"
+
+msgid "Notify me about ended calls"
+msgstr "إشعاري بانتهاء المكالمات"
+
+msgid "Failures, such as a call the phone refused"
+msgstr "الأخطاء مثل رفض الهاتف الاتصال"
+
+msgid "Notify me about failures"
+msgstr "إشعاري بالأخطاء"
+
+msgid "Phone connecting and disconnecting"
+msgstr "اتصال الهاتف وانفصاله"
+
+msgid "Notify me when the phone connects or disconnects"
+msgstr "إشعاري عند اتصال الهاتف أو انفصاله"
+
+msgid "Load contacts and call history when the phone connects"
+msgstr "تحميل جهات الاتصال والسجل عند اتصال الهاتف"
+
+msgid "Second incoming call"
+msgstr "مكالمة واردة ثانية"
+
+msgid "Hold current call and answer"
+msgstr "تعليق المكالمة الحالية والرد"
+
+msgid "End current call and answer"
+msgstr "إنهاء المكالمة الحالية والرد"
+
+msgid "Decline"
+msgstr "رفض"
+
+msgid "Star"
+msgstr "نجمة"
+
+msgid "Hash"
+msgstr "مربع"
+
+msgid "Could not read the call history file: %1"
+msgstr "تعذّر فتح سجل المكالمات بسبب %1"
+
+msgid "Could not read the phonebook downloaded from the phone."
+msgstr "تعذّرت قراءة دليل الهاتف المنزّل."
+
+msgid "Loaded the contacts, but could not save them for next time: %1"
+msgstr "تم تحميل جهات الاتصال وتعذّر حفظها بسبب %1"
+
+msgid "KDE Connect has no contacts here. Pair a phone in KDE Connect and "
+msgstr "لا توجد جهات اتصال محلية. اقرن هاتفًا في KDE Connect وفعّل مزامنة جهات الاتصال."
+
+msgid "Could not read any contact from KDE Connect."
+msgstr "تعذّرت قراءة جهات الاتصال من KDE Connect."
+
+msgid "Could not open %1."
+msgstr "تعذّر فتح %1."
+
+msgid "There are no contacts to export."
+msgstr "لا توجد جهات اتصال للتصدير."
+
+msgid "Could not write to %1."
+msgstr "تعذّرت الكتابة إلى %1."
+
+msgid "Missed call"
+msgstr "مكالمة فائتة"
+
+msgctxt "call length in minutes"
+msgid "%1 minute"
+msgid_plural "%1 minutes"
+msgstr[0] "%1 د"
+msgstr[1] "%1 د"
+msgstr[2] "%1 د"
+msgstr[3] "%1 د"
+msgstr[4] "%1 د"
+msgstr[5] "%1 د"
+
+msgctxt "call length in seconds"
+msgid "%1 second"
+msgid_plural "%1 seconds"
+msgstr[0] "%1 ث"
+msgstr[1] "%1 ث"
+msgstr[2] "%1 ث"
+msgstr[3] "%1 ث"
+msgstr[4] "%1 ث"
+msgstr[5] "%1 ث"
+
+msgid "Call ended"
+msgstr "انتهت المكالمة"
+
+msgctxt "who and how long"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+msgid "The phone refused the command"
+msgstr "رفض الهاتف الأمر"
+
+msgid "Could not load contacts"
+msgstr "تعذّر تحميل جهات الاتصال"
+
+msgid "Contacts loaded"
+msgstr "تم تحميل جهات الاتصال"
+
+msgid "%1 contact read from the phone"
+msgid_plural "%1 contacts read from the phone"
+msgstr[0] "جهات الاتصال المستوردة (%1)"
+msgstr[1] "جهات الاتصال المستوردة (%1)"
+msgstr[2] "جهات الاتصال المستوردة (%1)"
+msgstr[3] "جهات الاتصال المستوردة (%1)"
+msgstr[4] "جهات الاتصال المستوردة (%1)"
+msgstr[5] "جهات الاتصال المستوردة (%1)"
+
+msgid "Call history imported"
+msgstr "تم استيراد السجل"
+
+msgid "%1 call read from the phone"
+msgid_plural "%1 calls read from the phone"
+msgstr[0] "المكالمات المستوردة (%1)"
+msgstr[1] "المكالمات المستوردة (%1)"
+msgstr[2] "المكالمات المستوردة (%1)"
+msgstr[3] "المكالمات المستوردة (%1)"
+msgstr[4] "المكالمات المستوردة (%1)"
+msgstr[5] "المكالمات المستوردة (%1)"
+
+msgid "Phone connected"
+msgstr "تم توصيل الهاتف"
+
+msgid "Kaller can place and answer calls."
+msgstr "يمكنك الآن إجراء المكالمات والرد عليها."
+
+msgid "Phone disconnected"
+msgstr "انقطع اتصال الهاتف"
+
+msgid "Calls cannot be placed until it reconnects."
+msgstr "أعد توصيل الهاتف لإجراء المكالمات."
+
+msgctxt "caller with no number"
+msgid "Unknown number"
+msgstr "رقم غير معروف"
+
+msgctxt "caller name and number"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"

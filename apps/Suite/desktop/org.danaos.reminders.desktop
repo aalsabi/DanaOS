@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Reminders
+Name[ar]=تذكيرات دانة
+Icon=org.danaos.reminders
+Exec=dana-suite reminders
+Categories=Office;
+Terminal=false
+StartupNotify=true

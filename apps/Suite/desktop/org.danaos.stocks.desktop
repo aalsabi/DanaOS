@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TradingView
+Name[ar]=الأسهم
+Icon=org.danaos.stocks
+Exec=dana-suite stocks
+Categories=Office;
+Terminal=false
+StartupNotify=true

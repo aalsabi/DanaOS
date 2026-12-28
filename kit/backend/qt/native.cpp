@@ -600,6 +600,41 @@ bool Frame::saveFile(bool choose) {
 Frame *note(QString path) {
     auto w = new Frame(tr2("Untitled", "بلا عنوان"));
     w->edit();
+    w->command("notes.pin", "File", tr2("Pin as sticky note", "تثبيت كملصق"), "Meta+Shift+P", [w] {
+        if (w->saveFile(false))
+            QProcess::startDetached("dana-suite", {"sticky",w->file});
+    });
+    auto folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+"/Dana/Notes";
+    w->command("notes.library","File",tr2("Folders and notes","المجلدات والملاحظات"),"Meta+Shift+O",[=]{
+        if(!QDir().mkpath(folder))return;
+        QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+    });
+    w->command("notes.organize","File",tr2("Save in folder","حفظ في مجلد"),"",[=]{
+        if(!QDir().mkpath(folder))return;
+        auto name=QFileDialog::getSaveFileName(w,{},folder+"/","Text (*.txt)");
+        if(name.isEmpty()||QFileInfo::exists(name))return;
+        auto old=w->file;w->file=name;
+        if(!w->saveFile(false))w->file=old;
+    });
+    w->command("notes.attach","File",tr2("Attach file","إرفاق ملف"),"Meta+Shift+A",[w]{
+        auto name=QFileDialog::getOpenFileName(w);
+        if(name.isEmpty()||!w->saveFile(false))return;
+        auto dir=w->file+".files";
+        auto dst=dir+"/"+QFileInfo(name).fileName();
+        if(!QDir().mkpath(dir)||!QFile::copy(name,dst)){
+            QMessageBox::warning(w,w->windowTitle(),tr2("Choose a new filename.","اختر اسمًا غير موجود."));return;
+        }
+        w->editor->insertPlainText("\n"+QUrl::fromLocalFile(dst).toString(QUrl::FullyEncoded)+"\n");
+    });
+    w->command("notes.files","File",tr2("Attachments","المرفقات"),"",[w]{
+        if(!w->file.isEmpty()&&QDir(w->file+".files").exists())
+            QDesktopServices::openUrl(QUrl::fromLocalFile(w->file+".files"));
+    });
+    w->command("notes.draw","File",tr2("New drawing","رسم جديد"),"",[]{ QProcess::startDetached("dana-suite",{"annotate"}); });
+    w->command("notes.rich", "File", tr2("Open in rich editor", "فتح في المحرّر المنسق"), "", [w] {
+        if (w->saveFile(false))
+            QProcess::startDetached("dana-suite", {"editor",w->file});
+    });
     w->editor->setLineWrapMode(prefs().value("notesWrap", true).toBool() ? QPlainTextEdit::WidgetWidth
                                                                          : QPlainTextEdit::NoWrap);
     if (prefs().value("notesMono", false).toBool()) {

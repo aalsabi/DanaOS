@@ -875,7 +875,11 @@ class Shell : public QObject, protected QDBusContext {
         updateStatus(&top);
         clock = item("", tr2("Notifications", "الإشعارات"), "notifications");
         auto tick = [this] {
-            clock->setText(RegionFormats().dateTime(QDateTime::currentDateTime(), true));
+            auto settings = prefs();
+            QString weather;
+            if (QDateTime::currentSecsSinceEpoch() - settings.value("weatherAt", 0).toLongLong() < 3600)
+                weather = settings.value("weatherReading").toString().left(28) + "   ";
+            clock->setText(weather + RegionFormats().dateTime(QDateTime::currentDateTime(), true));
         };
         connect(&refresh, &QTimer::timeout, this, tick);
         refresh.start(15000);
@@ -2077,7 +2081,7 @@ int main(int argc, char **argv) {
         if (!QDir().mkpath(dir))
             return 1;
         const int pixels = args.value(3) == "512" ? 512 : 128;
-        for (auto key : names)
+        for (auto key : names + QStringList{"Camera"})
             if (!glyph(key, pixels).pixmap(pixels).save(dir + "/" + appId(key) + ".png"))
                 return 1;
         return 0;

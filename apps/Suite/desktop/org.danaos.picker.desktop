@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Color Meter
+Name[ar]=مقياس الألوان
+Icon=org.danaos.picker
+Exec=dana-suite picker
+Categories=Graphics;
+Terminal=false
+StartupNotify=true
