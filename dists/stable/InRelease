@@ -4,27 +4,29 @@ Hash: SHA256
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Mon, 28 Dec 2026 14:48:22 +0000
+Date: Mon, 28 Dec 2026 15:03:17 +0000
 Label: DanaOS
 Origin: DanaOS
 Suite: stable
-Version: 1.0.0~rebuild20
+Version: 1.0.0~rebuild21
 MD5Sum:
- bf6172176446c64182b95874d063c279             7518 main/binary-amd64/Packages
- 127bc13f2e48fc6278c3e63480fdb43d             2987 main/binary-amd64/Packages.gz
+ ff729e065fc76f59d042a1123201a7cf             7819 main/binary-amd64/Packages
+ 638ee76694c8b03f193e78c4e076db9e             3138 main/binary-amd64/Packages.gz
 SHA1:
- fe5ec9e96c5e4c21b5792e35b9fd96032579eea9             7518 main/binary-amd64/Packages
- 0015d0fe971084b9677f7a988a1391590586e124             2987 main/binary-amd64/Packages.gz
+ bf053f1453428fc54b6ca89bcdf52b34c1d57c49             7819 main/binary-amd64/Packages
+ 323f99a546cd89cef1b5b4f1e17c9c5f3e45d4cb             3138 main/binary-amd64/Packages.gz
 SHA256:
- 104f0391148f132b7c9616e0ccc5cd47233185b38060ae555f342414daa853fd             7518 main/binary-amd64/Packages
- c279862ce5e171fe1ca23107b8ca5fd7c4aca9615ee3300937eb8a70969d6f8c             2987 main/binary-amd64/Packages.gz
+ c55c3d4ac3b71f5d4e353ed7a85a865a13c84b2e6c04da675503a61151e6d680             7819 main/binary-amd64/Packages
+ ad8811075992a4ee5e32de1915b23c6f84784bb767b5faed5a5e569f3ad0e1a8             3138 main/binary-amd64/Packages.gz
 SHA512:
- 8cf41c45879bfa76dd554831ef086ee19a87a0b6f63b130890d95d07628e16be8cc9004e780066414c6bdf2c094c6811d1a23afa9b471763fac0c04fed8e03b7             7518 main/binary-amd64/Packages
- 12b82a7f60e66b32021898eb5d5cdc4d7f3db71061835f09607693285204ea0a74e3760b0aa57349a895634c9e3b8f4a510de7e88f558553e60a0a5d3744b8c8             2987 main/binary-amd64/Packages.gz
+ 450c4171eb1380966a6377cf8f7c60cf7c625140bd73cb2011b72432e489657831bde770f45f7ee3f27f01504a96343a6f2a7fedd972b1c060cfe4d970d0901c             7819 main/binary-amd64/Packages
+ e933d0ef7d5269d648ebdc246167526ec240e6c55c7e3644d556e89f526c4f20ed37f65ef4a48c8248b0b466e068dd31e5d1ac5852a5dc1110e5aa444d471a98             3138 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQSfmdLHdnKlhxYkw4LvEsMo9+ljMAUCazJ2tgAKCRDvEsMo9+lj
-MJ4MAP9cYL2OQPSkKtR/37XQVLgy6wmwBNaNp8rhnu7roI3nRwD/TEraw/NT/jQT
-iXIr1FNtE7IiJo/cfgSSwlg7DZeZ2wE=
-=xF31
+iHUEARYIAB0WIQQ4FAqWSs9PB+hj2JtSeMF8UjzchQUCazJ6NQAKCRBSeMF8Ujzc
+ha70AQDcezhwbwW7LN8WtxX49nzfpeP5iJgL5PZxSooajMdSuwEA3VBhO7akGzSi
+fLULyrDVi3dkmiP8VHRwEQuftQQo1wGIdQQBFggAHRYhBJ+Z0sd2cqWHFiTDgu8S
+wyj36WMwBQJrMno1AAoJEO8Swyj36WMw88gBALOv9JXOD/ZW1dzVAtGLIE4FLpB9
+P2f6epkmy/0PymeHAP4oJ/cvvv8kkdwcfSPf98D8ClBE7m3v4UCAEPPTjWaRCw==
+=T+UV
 -----END PGP SIGNATURE-----

@@ -1,0 +1,30 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Architectures: amd64
+Codename: official
+Components: main
+Date: Mon, 28 Dec 2026 15:03:17 +0000
+Label: DanaOS
+Origin: DanaOS
+Suite: official
+Version: 1.0.0~rebuild21
+MD5Sum:
+ ff729e065fc76f59d042a1123201a7cf             7819 main/binary-amd64/Packages
+ 638ee76694c8b03f193e78c4e076db9e             3138 main/binary-amd64/Packages.gz
+SHA1:
+ bf053f1453428fc54b6ca89bcdf52b34c1d57c49             7819 main/binary-amd64/Packages
+ 323f99a546cd89cef1b5b4f1e17c9c5f3e45d4cb             3138 main/binary-amd64/Packages.gz
+SHA256:
+ c55c3d4ac3b71f5d4e353ed7a85a865a13c84b2e6c04da675503a61151e6d680             7819 main/binary-amd64/Packages
+ ad8811075992a4ee5e32de1915b23c6f84784bb767b5faed5a5e569f3ad0e1a8             3138 main/binary-amd64/Packages.gz
+SHA512:
+ 450c4171eb1380966a6377cf8f7c60cf7c625140bd73cb2011b72432e489657831bde770f45f7ee3f27f01504a96343a6f2a7fedd972b1c060cfe4d970d0901c             7819 main/binary-amd64/Packages
+ e933d0ef7d5269d648ebdc246167526ec240e6c55c7e3644d556e89f526c4f20ed37f65ef4a48c8248b0b466e068dd31e5d1ac5852a5dc1110e5aa444d471a98             3138 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYIAB0WIQQ4FAqWSs9PB+hj2JtSeMF8UjzchQUCazJ6NQAKCRBSeMF8Ujzc
+hduXAQDXoJVaeJQcXN7T/2ftXsCDAbVM10QoEVzcy2RJ9Fx3TAEA7Fdyg8B564G6
+Ih9fhZrLOdJWha1LEe3+NklKcYR+0gM=
+=RJZs
+-----END PGP SIGNATURE-----
