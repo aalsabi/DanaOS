@@ -1,0 +1,36 @@
+@define-color theme_selected_bg_color #1878ec;
+@define-color theme_selected_fg_color white;
+decoration { border-radius: 18px; }
+window.background.csd { border-radius: 0 0 16px 16px; }
+.csd headerbar, .csd .titlebar { border-radius: 18px 18px 0 0; }
+.csd headerbar, .csd .titlebar {
+  padding: 4px 9px;
+  min-height: 32px;
+  background: linear-gradient(to bottom, shade(@theme_bg_color,1.03), @theme_bg_color);
+  box-shadow: none;
+  border: none;
+}
+headerbar button.titlebutton {
+  padding: 0;
+  margin: 7px 2px;
+  min-height: 14px;
+  min-width: 14px;
+  border-radius: 100%;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  background-position: center;
+  -gtk-icon-shadow: none;
+}
+headerbar button.titlebutton image { opacity: 0; }
+headerbar button.titlebutton:hover image { opacity: 0.7; color: #192331; }
+headerbar button.titlebutton.close { background-image: radial-gradient(circle closest-side, #ff605a 86%, transparent 100%); }
+headerbar button.titlebutton.minimize { background-image: radial-gradient(circle closest-side, #ffbd44 86%, transparent 100%); }
+headerbar button.titlebutton.maximize { background-image: radial-gradient(circle closest-side, #30c94a 86%, transparent 100%); }
+headerbar button.titlebutton:backdrop { background-image: radial-gradient(circle closest-side, alpha(@theme_fg_color,0.22) 86%, transparent 100%); }
+entry, button:not(.titlebutton) { border-radius: 14px; }
+menu, .menu, popover { border-radius: 14px; padding: 5px; }
+menuitem { border-radius: 7px; padding: 5px 10px; }
+menuitem:hover { background-color: @theme_selected_bg_color; color: white; }

@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply signed DanaOS desktop package set
+After=network-online.target dana-recover.service
+Wants=network-online.target
+ConditionACPower=true
+ConditionPathExists=!/var/lib/dana-updates/pending
+ConditionPathExists=!/run/live/rootfs/filesystem.squashfs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/danaos/dana-admin scheduled
+TimeoutStartSec=20min

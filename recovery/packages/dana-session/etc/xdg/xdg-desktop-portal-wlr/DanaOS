@@ -1,0 +1,5 @@
+# Every request to share a screen is answered by the person, through DanaOS's own question.
+[screencast]
+chooser_type=simple
+chooser_cmd=/usr/libexec/danaos/dana-share
+max_fps=60

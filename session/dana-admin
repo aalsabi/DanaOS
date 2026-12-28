@@ -1,0 +1,1273 @@
+#!/usr/bin/python3 -I
+"""Narrow, separately authorized operations used by Dana Settings."""
+from contextlib import ExitStack
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+LIVE = Path('/run/live/rootfs/filesystem.squashfs')
+MEDIA = Path('/run/live/medium')
+APT = ['apt-get', '-o', 'Dir::Etc::SourceList=/usr/share/danaos/updates.sources',
+       '-o', 'Dir::Etc::SourceParts=-', '-o', 'APT::Get::List-Cleanup=false',
+       '-o', 'Acquire::Retries=2', '-o', 'Acquire::https::Timeout=25',
+       '-o', 'Dpkg::Use-Pty=0', '-o', 'DPkg::Lock::Timeout=45', '--no-remove']
+
+
+def run(*args, data=None, pass_fds=()):
+    return subprocess.run(args, input=data or '', pass_fds=pass_fds, text=True, check=True, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT).stdout
+
+
+def phase(name):
+    print('@'+name, flush=True)
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def review(text):
+    lines = text.splitlines()
+    if any(line.startswith(('Remv ', 'Purg ')) for line in lines):
+        raise ValueError('removal')
+    items = [line[5:] for line in lines if line.startswith('Inst ')]
+    operations = [line for line in lines if line.startswith(('Inst ', 'Conf '))]
+    return dict(count=len(items), items=items, token=digest('\n'.join(operations)))
+
+
+def simulate():
+    return review(run(*APT, '-s', 'upgrade'))
+
+
+def upgrade(token):
+    preview = simulate()
+    if token != preview['token'] or not preview['count']:
+        raise ValueError('changed')
+    if any(row.split()[0].split(':')[0] in PACKAGES for row in preview['items']):
+        raise ValueError('changed')
+    power_check()
+    phase('download')
+    run(*APT, '-y', '--download-only', 'upgrade')
+    if simulate()['token'] != token:
+        raise ValueError('changed')
+    phase('apply')
+    run(*APT, '-y', '--no-download', '-o', 'Dpkg::Options::=--force-confold', 'upgrade')
+    if run('dpkg', '--audit').strip():
+        raise ValueError('audit')
+    phase('restart' if Path('/run/reboot-required').exists() else 'updated')
+
+
+def read_value(path):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ''
+
+
+def power_check(supplies=Path('/sys/class/power_supply')):
+    devices = list(supplies.glob('*'))
+    if any(read_value(d/'online') == '1' and read_value(d/'type') in
+           ('Mains','USB','USB_C','USB_PD') for d in devices):
+        return
+    for battery in devices:
+        if (read_value(battery/'type') == 'Battery' and read_value(battery/'scope') != 'Device'
+                and read_value(battery/'status') == 'Discharging'):
+            value = read_value(battery/'capacity')
+            if not value.isdecimal() or int(value) < 30:
+                raise ValueError('power')
+
+
+def hardware(sysfs=Path('/sys')):
+    graphics = {'8086':'intel-graphics','1002':'amd-graphics','10de':'nvidia-graphics'}
+    wifi = {'8086':'iwlwifi','8087':'iwlwifi','10ec':'realtek','0bda':'realtek',
+            '168c':'atheros','17cb':'atheros','14e4':'brcm80211','14c3':'mediatek',
+            '0e8d':'mediatek','0cf3':'atheros','0a5c':'brcm80211'}
+    entries = []
+    def add(path, category, vendor, product):
+        name = Path(os.readlink(path/'driver')).name if (path/'driver').is_symlink() else ''
+        suffix = ''
+        if category == 'graphics':
+            suffix = graphics.get(vendor,'')
+        elif category in ('wifi','bluetooth'):
+            suffix = wifi.get(vendor,'')
+        elif category == 'audio' and 'sof' in name:
+            suffix = 'sof-signed'
+        entries.append(dict(type=category, driver=name, id=vendor+':'+product,
+                            package='firmware-'+suffix if suffix else ''))
+    for path in sorted((sysfs/'bus/pci/devices').glob('*')):
+        code = read_value(path/'class')[2:]
+        category = ('wifi' if code.startswith('0280') else
+                    {'03':'graphics','04':'audio','02':'network'}.get(code[:2]))
+        if category:
+            add(path, category, read_value(path/'vendor')[2:], read_value(path/'device')[2:])
+    for path in sorted((sysfs/'bus/usb/devices').glob('*:*')):
+        if read_value(path/'bInterfaceClass') == 'e0' and read_value(path/'bInterfaceSubClass') == '01':
+            device = path.parent/path.name.split(':')[0]
+            add(path,'bluetooth',read_value(device/'idVendor'),read_value(device/'idProduct'))
+    return entries
+
+
+def diagnostic():
+    items = hardware()
+    missing = []
+    for pkg in sorted({item['package'] for item in items if item['package']}):
+        try:
+            ok = run('dpkg-query','-W','-f=${db:Status-Status}',pkg) == 'installed'
+        except subprocess.CalledProcessError:
+            ok = False
+        if not ok:
+            missing.append(pkg)
+    return dict(devices=items, missing=missing)
+
+
+def firmware_plan(output, wanted):
+    plan = review(output)
+    names = {row.split()[0].split(':')[0] for row in plan['items']}
+    if not names or names != wanted or any(row.split()[1].split(':')[0] not in wanted
+            for row in output.splitlines() if row.startswith('Conf ')):
+        raise ValueError('changed')
+    return plan['token']
+
+
+def firmware(token):
+    wanted = set(diagnostic()['missing'])
+    if not wanted or digest(' '.join(sorted(wanted))) != token:
+        raise ValueError('changed')
+    power_check()
+    phase('refresh')
+    run(*APT, '-o', 'APT::Update::Error-Mode=any', 'update')
+    args = ['--no-install-recommends','install',*sorted(wanted)]
+    key = firmware_plan(run(*APT,'-s',*args),wanted)
+    phase('download')
+    run(*APT,'-y','--download-only',*args)
+    if firmware_plan(run(*APT,'-s',*args),wanted) != key:
+        raise ValueError('changed')
+    phase('apply')
+    run(*APT,'-y','--no-download',*args)
+    if diagnostic()['missing']:
+        raise ValueError('audit')
+    phase('restart')
+
+
+# A checkpoint contains a complete set of Dana packages, never arbitrary dpkg input.
+PACKAGES = ('dana-apps','dana-compat','dana-desktop','dana-lock','dana-login',
+            'dana-session','dana-shell','libdanakit1','libdanakit-dev')
+STATE = Path('/var/lib/dana-updates')
+FACTORY = Path('/usr/share/danaos/factory')
+BASELINE = '1.0.0~rebuild1'
+TIMER = 'dana-update.timer'
+
+
+def release_id(v):
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+~rebuild[0-9]+', v):
+        raise ValueError('release')
+    return v
+
+
+def set_path(v):
+    return FACTORY if release_id(v) == BASELINE else STATE/release_id(v)
+
+
+def installed():
+    versions = run('dpkg-query','-W','-f=${db:Status-Status} ${Version}\\n',*PACKAGES).splitlines()
+    if len(versions) != len(PACKAGES) or len(set(versions)) != 1 or not versions[0].startswith('installed '):
+        raise ValueError('checkpoint')
+    return release_id(versions[0].split()[1])
+
+
+def files_for(version):
+    return [f'{name}_{release_id(version)}_amd64.deb' for name in PACKAGES]
+
+
+def verified_set(folder, version):
+    names = files_for(version)
+    if not (folder/'SHA256SUMS').is_file():
+        raise ValueError('checkpoint')
+    actual = set()
+    for name in names:
+        path = folder/name
+        if not path.is_file() or path.is_symlink():
+            raise ValueError('checkpoint')
+        with path.open('rb') as stream:
+            actual.add(hashlib.file_digest(stream,'sha256').hexdigest()+'  ./'+name)
+    if actual != set((folder/'SHA256SUMS').read_text().splitlines()):
+        raise ValueError('checkpoint')
+    return [folder/name for name in names]
+
+
+def marker(name, value=None):
+    target = STATE/name
+    if value is None:
+        target.unlink(missing_ok=True)
+    else:
+        tmp = STATE/(name+'.new')
+        with tmp.open('w') as stream:
+            stream.write(release_id(value)+'\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        tmp.replace(target)
+    fd = os.open(STATE,os.O_DIRECTORY|os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def install_set(version):
+    paths = verified_set(set_path(version),version)
+    run('dpkg','--force-confold','--install',*paths)
+    if installed() != version or run('dpkg','--audit').strip():
+        raise ValueError('audit')
+    for app in ('dana-settings','dana-shell','dana-session','dana-lock'):
+        if not os.access('/usr/bin/'+app,os.X_OK):
+            raise ValueError('audit')
+    run('sync','-f','/usr')
+    run('sync','-f','/var/lib/dpkg')
+
+
+def set_auto(enable):
+    if enable:
+        run('systemctl','enable','--now',TIMER)
+    else:
+        run('systemctl','disable','--now',TIMER)
+
+
+def recover():
+    if not (STATE/'pending').is_file():
+        return
+    old = release_id((STATE/'pending').read_text().strip())
+    phase('restore')
+    install_set(old)
+    marker('pending')
+    phase('restored')
+
+
+def apply_set(old,new):
+    verified_set(set_path(old),old)
+    verified_set(set_path(new),new)
+    marker('pending',old)
+    phase('apply')
+    try:
+        install_set(new)
+        marker('previous',old)
+        marker('pending')
+    except (OSError,ValueError,subprocess.CalledProcessError):
+        marker('blocked',new)
+        recover()
+        raise ValueError('rolledback') from None
+    phase('restart')
+
+
+def source_args():
+    # Isolate all APT indexes and caches from the normal Debian upgrade path.
+    return ['-o','Dir::Etc::sourcelist=/etc/apt/sources.list.d/danaos.sources',
+            '-o','Dir::Etc::sourceparts=-','-o','Dir::State::lists='+str(STATE/'lists'),
+            '-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=',
+            '-o','Acquire::Retries=1','-o','Acquire::https::Timeout=25',
+            '-o','Acquire::AllowInsecureRepositories=false','-o','APT::Get::AllowUnauthenticated=false']
+
+
+def fetch_set(old):
+    phase('refresh')
+    (STATE/'lists').mkdir(exist_ok=True)
+    opts = source_args()
+    run('apt-get',*opts,'-o','APT::Update::Error-Mode=any','update')
+    # Exclude installed records. Each archive must describe one complete build.
+    records = run('apt-cache',*opts,'-o','Dir::State::status=/dev/null','show',*PACKAGES)
+    sums = {}
+    for paragraph in records.strip().split('\n\n'):
+        row = dict(s.split(': ',1) for s in paragraph.splitlines() if ': ' in s and not s.startswith(' '))
+        name = row['Package']
+        if (name not in PACKAGES or row['Architecture'] != 'amd64' or name in sums or
+                not re.fullmatch('[a-f0-9]{64}',row['SHA256'])):
+            raise ValueError('release')
+        sums[name] = (release_id(row['Version']),row['SHA256'])
+    if set(sums) != set(PACKAGES) or len({v for v,h in sums.values()}) != 1:
+        raise ValueError('release')
+    new = sums[PACKAGES[0]][0]
+    if new == old:
+        return old
+    run('dpkg','--compare-versions',new,'gt',old)
+    target = set_path(new)
+    expected = ''.join(sums[pkg][1]+'  ./'+name+'\n' for pkg,name in zip(PACKAGES,files_for(new)))
+    if not target.exists():
+        phase('download')
+        with tempfile.TemporaryDirectory(dir=STATE) as temp:
+            stage = Path(temp)/'set'
+            stage.mkdir()
+            subprocess.run(['apt-get',*opts,'download',*[p+'='+new for p in PACKAGES]],
+                           cwd=stage,check=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+            (stage/'SHA256SUMS').write_text(expected)
+            verified_set(stage,new)
+            stage.rename(target)
+            run('sync','-f',STATE)
+    if (target/'SHA256SUMS').read_text() != expected:
+        raise ValueError('release')
+    paths = verified_set(target,new)
+    plan = review(run('apt-get',*opts,'-s','--no-remove','--no-install-recommends','install',*paths))
+    if {r.split()[0].split(':')[0] for r in plan['items']} != set(PACKAGES):
+        raise ValueError('changed')
+    return new
+
+
+def maintenance(action):
+    STATE.mkdir(mode=0o755,exist_ok=True)
+    if action == 'resume-update':
+        recover()
+        return
+    if action in ('auto-on','auto-off'):
+        set_auto(action=='auto-on')
+        return
+    if (STATE/'pending').exists():
+        if action != 'restore':
+            raise ValueError('pending')
+        recover()
+        return
+    power_check()
+    if run('dpkg','--audit').strip() or shutil.disk_usage(STATE).free < 256*1024**2:
+        raise ValueError('precheck')
+    old = installed()
+    verified_set(set_path(old),old)
+    if action == 'restore':
+        new = release_id(read_value(STATE/'previous').strip())
+        if new == old:
+            raise ValueError('checkpoint')
+        marker('blocked',old)
+    else:
+        new = fetch_set(old)
+        if new == old or (action == 'scheduled' and read_value(STATE/'blocked').strip() == new):
+            phase('current')
+            return
+    if old != installed():
+        raise ValueError('changed')
+    apply_set(old,new)
+    if action == 'dana-update':
+        marker('blocked')
+
+
+def check_medium(media):
+    phase('medium')
+    image = media/'live/filesystem.squashfs'
+    manifest = media/'sha256sum.txt'
+    if not image.is_file() or not manifest.is_file():
+        raise ValueError('medium')
+    expected = [line[:64] for line in manifest.read_text().splitlines()
+                if re.fullmatch(r'[a-f0-9]{64}  (?:\./)?live/filesystem\.squashfs',line)]
+    with image.open('rb') as source:
+        if expected != [hashlib.file_digest(source,'sha256').hexdigest()]:
+            raise ValueError('medium')
+
+
+def install_report(target, data, complete):
+    path = target/'var/lib/danaos'
+    path.mkdir(exist_ok=True,parents=True)
+    tmp = path/'installation.new'
+    tmp.write_text(json.dumps(dict(data,complete=complete),indent=2)+'\n')
+    tmp.replace(path/'installation.json')
+    run('sync','-f',path)
+
+
+def validate(user, secret):
+    if not re.fullmatch('[a-z][a-z0-9_-]{0,30}', user) or user == 'root':
+        raise ValueError('account')
+    if not 12 <= len(secret) <= 256 or any(c in secret for c in '\0\n\r:'):
+        raise ValueError('password')
+
+
+def account(user, secret, target=None):
+    validate(user, secret)
+    if target:
+        prefix = ['chroot', str(target)]
+        home = target/'home'
+        if any(x.split(':')[0] == user for x in (target/'etc/passwd').read_text().splitlines()):
+            raise ValueError('exists')
+    else:
+        prefix = []
+        home = Path('/home')
+        try:
+            pwd.getpwnam(user)
+        except KeyError:
+            pass
+        else:
+            raise ValueError('exists')
+    if os.path.lexists(home/user):
+        raise ValueError('exists')
+    run(*prefix, 'adduser', '--disabled-password', '--comment', '', user)
+    run(*prefix, 'chpasswd', data=user+':'+secret+'\n')
+    if target:
+        run(*prefix, 'usermod', '-aG', 'sudo', user)
+
+
+def candidate(item):
+    name = item.get('name', '')
+    if (not re.fullmatch(r'(?:[sv]d[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)', name)
+            or item.get('type') != 'disk' or item.get('ro') is not False or item.get('rm') is not False
+            or item.get('children') or any(item.get('mountpoints') or []) or item.get('fstype')
+            or item.get('pttype') or not item.get('serial') or not item.get('disk-seq')
+            or int(item.get('size') or 0) < 16*1024**3):
+        return None
+    identity = [item[k] for k in ('name','maj:min','serial','disk-seq','size')]
+    return dict(name=name, serial=item['serial'], model=item.get('model') or name,
+                size=item['size'], token=digest(json.dumps(identity)))
+
+
+def inventory():
+    if not LIVE.is_mount() or 'boot=live' not in Path('/proc/cmdline').read_text().split():
+        return []
+    raw = run('lsblk','--json','-b','-o',
+              'NAME,TYPE,SIZE,RO,RM,MODEL,SERIAL,MAJ:MIN,DISK-SEQ,FSTYPE,PTTYPE,MOUNTPOINTS,TRAN,UUID,PTUUID,PARTUUID,START')
+    return json.loads(raw)['blockdevices']
+
+
+def replacement(item):
+    """An opt-in, independent plan for a whole internal disk, including a locked LUKS disk."""
+    if item.get('tran') not in ('nvme','virtio','sata','ata','scsi','sas','mmc',None):
+        return None
+    entry=candidate(dict(item,children=[],fstype=None,pttype=None))
+    if not entry or item.get('fstype') in ('iso9660','squashfs','udf','linux_raid_member','mpath_member'):
+        return None
+    name=entry['name']
+    children=item.get('children') or []
+    prefix=name+('p' if name[-1].isdigit() else '')
+    for p in children:
+        if (p.get('type')!='part' or p.get('ro') is not False or p.get('children')
+                or p.get('fstype') in ('linux_raid_member','mpath_member')
+                or any(p.get('mountpoints') or [])
+                or not re.fullmatch(prefix+r'[1-9][0-9]*',p.get('name',''))):
+            return None
+    # Bind the confirmation to this disk sequence and every partition/UUID in the preview.
+    token=digest('erase-disk-v1\n'+json.dumps(item,sort_keys=True))
+    return dict(entry,erase=True,token=token,confirm='erase '+name,partitions=len(children),
+                encrypted=any(p.get('fstype')=='crypto_LUKS' for p in [item,*children]))
+
+
+def replacements():
+    return [target for item in inventory() if (target:=replacement(item))]
+
+
+def install_target(form):
+    if 'erase' in form:
+        if form['erase'] is not True or form.get('backedUp') is not True or 'reserve' in form:
+            raise ValueError('disk')
+        for target in replacements():
+            if target['token']==form['token'] and target['confirm']==form['confirm']:
+                return target
+        raise ValueError('disk')
+    if 'reserve' in form:
+        if form.get('backedUp') is not True:
+            raise ValueError('disk')
+        return reselect(form['token'],form['confirm'],form['reserve'])
+    return select(form['token'],form['confirm'])
+
+
+def current_disk(entry):
+    name=entry['name']
+    dev='/dev/'+name
+    # O_EXCL also checks users hidden by a different mount namespace. Do not
+    # unmount, deactivate a mapper, disable swap, or force a kernel table reload.
+    fd=os.open(dev,os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW)
+    try:
+        seq=int.from_bytes(fcntl.ioctl(fd,0x80081280,bytes(8)),sys.byteorder)  # BLKGETDISKSEQ
+        if not stat.S_ISBLK(os.fstat(fd).st_mode) or os.lseek(fd,0,os.SEEK_END)!=entry['size']:
+            raise ValueError('disk')
+        for item in inventory():
+            if item.get('name')!=name or replacement(item)!=entry:
+                continue
+            if int(item['disk-seq'])!=seq or os.stat(dev).st_rdev!=os.fstat(fd).st_rdev:
+                raise ValueError('disk')
+            for node in [item,*(item.get('children') or [])]:
+                path=Path('/sys/class/block')/node['name']
+                if ('/usb' in str(path.resolve()) or any((path/'holders').iterdir())
+                        or (path/'dev').read_text().strip()!=node['maj:min']):
+                    raise ValueError('disk')
+            return
+        raise ValueError('disk')
+    finally:
+        os.close(fd)
+
+
+def editor(language,display):
+    # The Debian live session already authorizes sudo. Do not grant access to
+    # a desktop socket via xhost or make any change to installed-system policy.
+    if os.geteuid()==0 or not re.fullmatch('wayland-[0-9]+',display):
+        raise ValueError('display')
+    runtime='/run/user/'+str(os.getuid())
+    if not (Path(runtime)/display).is_socket():
+        raise ValueError('display')
+    choices=[item for item in inventory() if item.get('type')=='disk' and
+             re.fullmatch(r'(?:[sv]d[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)',item.get('name',''))
+             and item.get('rm') is False and item.get('ro') is False and item.get('tran')!='usb'
+             and '/usb' not in str((Path('/sys/class/block')/item['name']).resolve())]
+    if not choices:
+        raise ValueError('nointernal')
+    args=['/usr/bin/sudo','-n','/usr/bin/flock','-n','-E','75','/run/dana-install.lock',
+          '/usr/bin/env','-i','PATH=/usr/sbin:/usr/bin:/sbin:/bin','HOME=/root',
+          'GDK_BACKEND=wayland','WAYLAND_DISPLAY='+display,'XDG_RUNTIME_DIR='+runtime,
+          'LANG=en_US.UTF-8','LANGUAGE='+language,'/usr/sbin/gparted']
+    status=subprocess.run(args+['/dev/'+i['name'] for i in choices]).returncode
+    if status:
+        raise ValueError('busy' if status==75 else 'editor')
+
+
+def disks():
+    return [d for x in inventory() if (d := candidate(x))]
+
+
+def select(token, confirmation):
+    for entry in disks():
+        if entry['token'] == token and entry['name'] == confirmation:
+            return entry
+    raise ValueError('disk')
+
+
+MIB = 1024**2
+EFI = 'C12A7328-F81F-11D2-BA4B-00A0C93EC93B'
+LINUX = '0FC63DAF-8483-4772-8E79-3D69D8477DE4'
+LOADERS = (('Windows','/EFI/Microsoft/Boot/bootmgfw.efi'),
+           ('Ubuntu','/EFI/ubuntu/shimx64.efi'), ('Fedora','/EFI/fedora/shimx64.efi'),
+           ('UEFI','/EFI/debian/shimx64.efi'), ('UEFI','/EFI/BOOT/BOOTX64.EFI'))
+
+
+def part_path(name, number):
+    return '/dev/'+name+('p' if name[-1].isdigit() else '')+str(number)
+
+
+def existing(item):
+    # Apply all the hardware checks used for a fresh install, except for layout.
+    return (item.get('pttype')=='gpt' and item.get('children')
+            and candidate(dict(item, children=[], pttype=None)))
+
+
+def geometry(item, table, reserve):
+    """Compute MiB-aligned bounds. Only a single unmounted ext4 tail may shrink."""
+    disk=existing(item)
+    if (not disk or type(reserve) is not int or not 16<=reserve<=65536 or
+            table['label']!='gpt' or table['unit']!='sectors' or
+            table['device']!='/dev/'+item['name'] or table['sectorsize'] not in (512,4096)):
+        raise ValueError('disk')
+    parts=table['partitions']
+    sector=table['sectorsize']
+    scale=MIB//sector
+    limit=table['lastlba']+1
+    cursor=table['firstlba']
+    if (not 1<=len(parts)<=125 or len(parts)!=len(item['children']) or
+            limit*sector>item['size'] or cursor<2):
+        raise ValueError('layout')
+    esps=[]
+    for i,(part,child) in enumerate(zip(parts,item['children']),1):
+        if (part['node']!=part_path(item['name'],i) or part['node']!='/dev/'+child['name']
+                or child['type']!='part' or child.get('ro') is not False or child.get('children')
+                or any(child.get('mountpoints') or []) or part['start']<cursor or part['size']<=0
+                or child['size']!=part['size']*sector):
+            raise ValueError('disk')
+        cursor=part['start']+part['size']
+        if part['type']==EFI and child.get('fstype')=='vfat':
+            esps.append(part['node'])
+    if len(esps)!=1 or cursor>limit:
+        raise ValueError('efi')
+    first=(cursor+scale-1)//scale
+    end=limit//scale
+    shrink=''
+    old=keep=0
+    if end-first < reserve*1024:
+        last=parts[-1]
+        if (last['type']!=LINUX or last.get('attrs') or last['start']%scale
+                or item['children'][-1].get('fstype')!='ext4'):
+            raise ValueError('layout')
+        first=end-reserve*1024
+        old=(last['size']+scale-1)//scale
+        keep=first-last['start']//scale
+        if keep<10240 or keep*scale>=last['size']:
+            raise ValueError('layout')
+        shrink=item['children'][-1]['name']
+    return dict(disk,shrink=shrink,confirm=shrink or item['name'],size=(end-first)*MIB,
+                start=first*scale,scale=scale,oldMiB=old,keepMiB=keep,esp=esps[0],
+                count=len(parts),reserve=reserve)
+
+
+def prior_loader(esp):
+    run('fsck.fat','-n',esp)
+    uid=run('blkid','-p','-s','UUID','-o','value',esp).strip()
+    if not re.fullmatch('[0-9A-F]{4}-[0-9A-F]{4}',uid):
+        raise ValueError('efi')
+    with tempfile.TemporaryDirectory(dir='/run') as folder:
+        run('mount','-t','vfat','-o','ro,nodev,nosuid,noexec',esp,folder)
+        try:
+            for title,path in LOADERS:
+                loader=Path(folder+path)
+                if loader.is_file() and 1024<=loader.stat().st_size<=32*MIB:
+                    with loader.open('rb') as binary:
+                        if binary.read(2)==b'MZ':
+                            return dict(previous=title,loader=path,espID=uid,
+                                        loaderHash=hashlib.sha256(loader.read_bytes()).hexdigest())
+        finally:
+            run('umount',folder)
+    raise ValueError('efi')
+
+
+def ext_size(path, keep=0):
+    info=dict(line.split(':',1) for line in run('dumpe2fs','-h',path).splitlines() if ':' in line)
+    if info['Filesystem state'].strip()!='clean':
+        raise ValueError('disk')
+    block=int(info['Block size'])
+    blocks=int(info['Block count'])
+    if keep:
+        minimum=int(run('resize2fs','-P',path).strip().split()[-1])
+        used=blocks-int(info['Free blocks'])
+        if (max(used,minimum)*block+2048*MIB>keep*MIB or blocks*block<=keep*MIB):
+            raise ValueError('layout')
+    return blocks*block
+
+
+def gpt(dev):
+    run('sfdisk','--verify',dev)
+    return json.loads(run('sfdisk','--json',dev))['partitiontable']
+
+
+def alongside(reserve):
+    if not Path('/sys/firmware/efi/efivars').is_mount():
+        raise ValueError('efi')
+    result=[]
+    for item in inventory():
+        if not existing(item):
+            continue
+        try:
+            table=gpt('/dev/'+item['name'])
+            entry=geometry(item,table,reserve)
+            if entry['shrink']:
+                ext_size('/dev/'+entry['shrink'],entry['keepMiB'])
+            entry.update(prior_loader(entry['esp']))
+            entry['token']=digest(json.dumps([entry,table,item['children']],sort_keys=True))
+            result.append(entry)
+        except (KeyError,ValueError,OSError,subprocess.CalledProcessError):
+            continue
+    return result
+
+
+def reselect(token,confirm,reserve):
+    for entry in alongside(reserve):
+        if entry['token']==token and entry['confirm']==confirm:
+            return entry
+    raise ValueError('disk')
+
+
+def extend(entry, plan, ptype, tool):
+    name=entry['name']
+    dev='/dev/'+name
+    count=entry['count']
+    scale=entry['scale']
+    start=entry['start']
+    # Check firmware, filesystem tools and the complete preview before the first change.
+    tool('efibootmgr')
+    if 'rw' not in run('findmnt','-n','-o','OPTIONS','--mountpoint',
+                       '/sys/firmware/efi/efivars').strip().split(','):
+        raise ValueError('efi')
+    table=gpt(dev)
+    backup=run('sfdisk','--dump',dev)
+    parts=table['partitions']
+    if entry['shrink']:
+        path='/dev/'+entry['shrink']
+        run('e2fsck','-f','-n',path)
+    reselect(entry['token'],entry['confirm'],entry['reserve'])
+    fd=os.open(dev, os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW)
+    os.close(fd)
+    if gpt(dev)!=table:
+        raise ValueError('disk')
+    options=['sfdisk','--lock=yes','--wipe=never','--wipe-partitions=never']
+    if entry['shrink']:
+        phase('shrink')
+        keep=entry['keepMiB']
+        run('e2fsck','-f','-p',path)
+        ext_size(path,keep)
+        run('resize2fs',path,str(keep)+'M')
+        run('e2fsck','-f','-n',path)
+        if ext_size(path)>keep*MIB or gpt(dev)!=table:
+            raise ValueError('disk')
+        parts[-1]['size']=keep*scale
+        run(*options,'-N',str(count),dev,data=f'size={keep*scale}\n')
+        run('udevadm','settle','--timeout=30')
+        if gpt(dev)!=table or int(run('blockdev','--getsize64',path))!=keep*MIB:
+            raise ValueError('disk')
+    phase('partition')
+    lengths=[plan['esp'],plan['boot'],entry['size']//MIB-plan['esp']-plan['boot']]
+    if plan['manual']:
+        lengths[2]=96+1024*sum(plan[k] for k in ('root','home','swap'))
+    rows=[]
+    for length,kind in zip(lengths,(EFI,LINUX,ptype)):
+        rows.append((start,length*scale,kind))
+        start+=length*scale
+    if start>table['lastlba']+1 or rows[0][0]<parts[-1]['start']+parts[-1]['size']:
+        raise ValueError('layout')
+    if gpt(dev)!=table:
+        raise ValueError('disk')
+    run(*options,'--append',dev,data=''.join(f'start={s},size={n},type={t}\n' for s,n,t in rows))
+    run('udevadm','settle','--timeout=30')
+    updated=gpt(dev)
+    new=updated['partitions'][count:]
+    if dict(updated,partitions=updated['partitions'][:count])!=table or len(new)!=3:
+        raise ValueError('disk')
+    for i,(p,row) in enumerate(zip(new,rows),count+1):
+        if ((p['start'],p['size'],p['type'])!=row or p['node']!=part_path(name,i) or
+                int(run('blockdev','--getsize64',p['node']))!=p['size']*table['sectorsize']):
+            raise ValueError('disk')
+    return backup
+
+
+def check_keys(phrase,recovery,secret):
+    if not isinstance(recovery,str) or (not phrase and recovery):
+        raise ValueError('recovery')
+    if phrase and (phrase==secret or recovery in (phrase,secret) or
+                   not re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{8}){4}',recovery)):
+        raise ValueError('recovery')
+
+
+def add_recovery(tool,device,phrase,recovery):
+    # The second key is passed on an anonymous descriptor, never via argv or the target.
+    with os.fdopen(os.memfd_create('dana-recovery'),'w+b') as buf:
+        buf.write(recovery.encode('ascii'))
+        buf.seek(0)
+        tool('cryptsetup','luksAddKey','--batch-mode','--pbkdf','argon2id',
+             '--pbkdf-memory','262144','--new-key-slot','1','--key-file','-',device,
+             '/proc/self/fd/'+str(buf.fileno()),data=phrase,pass_fds=(buf.fileno(),))
+    tool('cryptsetup','open','--test-passphrase','--key-slot','1','--key-file','-',device,data=recovery)
+
+
+def setup_menu(target,inside,arabic,entry,devices=()):
+    other='reserve' in entry
+    # GRUB's graphics mode on QEMU Standard VGA can leave Windows Boot
+    # Manager with the wrong framebuffer stride. Keep the UEFI console
+    # from the start. Switching back just before chainloader is too late.
+    console=(other and entry.get('previous')=='Windows' and
+             any(d['type']=='graphics' and d['id']=='1234:1111' for d in devices))
+    arabic=arabic and not console
+    timeout=15 if other else 6
+    cfg=target/'etc/default/grub'
+    cfg.write_text(f'GRUB_TIMEOUT={timeout}\nGRUB_TIMEOUT_STYLE=menu\nGRUB_DISTRIBUTOR=DanaOS\n'
+                   'GRUB_DISABLE_OS_PROBER=true\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n')
+    if console:
+        with cfg.open('a') as config:
+            config.write('GRUB_TERMINAL_OUTPUT=console\n')
+    if arabic:
+        # Render Arabic with labelled menu icons, including when firmware policy
+        # prevents GRUB from loading any external fonts. Keep signed binaries intact.
+        assets=target/'boot/grub/boot-ar'
+        shutil.copytree(target/'usr/share/danaos/boot-ar',assets)
+        with cfg.open('a') as config:
+            config.write('GRUB_THEME="/boot/grub/boot-ar/theme.txt"\nGRUB_GFXMODE=800x600,auto\n')
+    if other:
+        # No BIOS installer, no writes to the pre-existing ESP or protective boot code.
+        fonts=target/'boot/grub/fonts'
+        fonts.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(target/'usr/share/grub/unicode.pf2',fonts/'unicode.pf2')
+        label='3' if arabic else 'Previous system'
+        if console:
+            label='Windows'
+        elif not arabic and entry['previous']!='UEFI':
+            label+=' ('+entry['previous']+')'
+        path=target/'etc/grub.d/11_dana_previous'
+        path.write_text("#!/bin/sh\ncat <<'END_DANA'\n"
+                        "if [ \"$grub_platform\" = efi ]; then\n"
+                        f"  menuentry '{label}' --class dana-other --id dana-previous {{\n"
+                        "    insmod part_gpt\n    insmod fat\n    insmod chain\n"
+                        f"    search --no-floppy --fs-uuid --set=root {entry['espID']}\n"
+                        f"    chainloader {entry['loader']}\n"
+                        "  }\nfi\nEND_DANA\n")
+        path.chmod(0o755)
+    if arabic:
+        # Filter titles each time a kernel package regenerates grub.cfg. Preserve all
+        # Debian boot arguments, initrds, fallback versions and recovery commands.
+        (target/'usr/lib/danaos').mkdir(exist_ok=True)
+        for generator in ('10_linux','30_uefi-firmware'):
+            path=target/'etc/grub.d'/generator
+            if not path.is_file():
+                continue
+            original='/usr/lib/danaos/'+generator
+            inside('dpkg-divert','--local','--rename','--divert',original,'--add','/etc/grub.d/'+generator)
+            path.write_text('#!/bin/bash\nset -eo pipefail\nLC_ALL=C '+original+r""" "$@" | sed -E \
+ -e "s@submenu 'Advanced options for DanaOS GNU/Linux'@submenu '2' --class dana-advanced@g" \
+ -e "s@menuentry 'DanaOS GNU/Linux, with Linux ([0-9.]+)[^']* \(recovery mode\)'@menuentry '\1' --class dana-recover@g" \
+ -e "s@menuentry 'DanaOS GNU/Linux, with Linux ([0-9.]+)[^']*'@menuentry '\1' --class dana-kernel@g" \
+ -e "s@menuentry 'DanaOS GNU/Linux'@menuentry '1' --class dana-start@g" \
+ -e "s@menuentry 'UEFI Firmware Settings'@menuentry 'UEFI' --class dana-firmware@g" \
+ -e 's/Loading Linux /جارٍ تحميل النواة /g' \
+ -e 's/Loading initial ramdisk/جارٍ تجهيز الإقلاع/g'
+""")
+            path.chmod(0o755)
+    return arabic
+
+
+def unlock_prompt(target,arabic):
+    directory=target/'usr/share/plymouth/themes/danaos'
+    path=directory/'danaos.script'
+    text=path.read_text()
+    caption='Image.Text("Passphrase or recovery key", 0.92, 0.93, 0.94, 1, "Sans 12")'
+    if arabic:
+        shutil.copyfile('/usr/share/danaos/unlock-ar.png',directory/'unlock-ar.png')
+        caption='Image("unlock-ar.png")'
+    text,n=re.subn(r'Image\.Text\("Password"[^)]*\)',caption,text)
+    if n!=1:
+        raise ValueError('prompt')
+    path.write_text(text.replace('label.SetImage(t);','label.SetImage(t); label.SetOpacity(1);'))
+    with (target/'etc/plymouth/plymouthd.conf').open('a') as cfg:
+        cfg.write('\nShowDelay=0\n')
+
+
+def layout(size, values, phrase):
+    """Only sizes cross the privilege boundary. Device names are derived locally."""
+    if (not isinstance(phrase, str) or
+            (phrase and not re.fullmatch(r'[ -~]{12,128}',phrase))):
+        raise ValueError('phrase')
+    if not isinstance(values,dict) or size < 16*1024**3:
+        raise ValueError('layout')
+    manual = values.get('manual',False)
+    if type(manual) is not bool:
+        raise ValueError('layout')
+    if not manual:
+        if set(values)-{'manual'}:
+            raise ValueError('layout')
+        return dict(manual=False, esp=512, boot=1536)
+    limits = {'esp': (512,2048), 'boot': (1024,4096), 'root': (10,65536),
+              'home': (0,65536), 'swap': (0,256)}
+    if set(values)!=set(limits)|{'manual'}:
+        raise ValueError('layout')
+    for key, (lo,hi) in limits.items():
+        if type(values[key]) is not int or not lo<=values[key]<=hi:
+            raise ValueError('layout')
+    # Leave room for GPT, alignment, LUKS2 and LVM metadata.
+    used = values['esp']+values['boot']+128+1024*sum(values[k] for k in ('root','home','swap'))
+    if used*1024**2 > size:
+        raise ValueError('layout')
+    return values
+
+
+def boot_files(plan, encrypted, other):
+    if run('findmnt','-n','-o','FSTYPE','--mountpoint',LIVE).strip() != 'squashfs':
+        raise ValueError('source')
+    if 'ro' not in run('findmnt','-n','-o','OPTIONS','--mountpoint',MEDIA).strip().split(','):
+        raise ValueError('medium')
+    names = ['grub-common','grub2-common','grub-pc-bin','grub-efi-amd64-unsigned',
+             'grub-efi-amd64-bin','libefivar1t64','libefiboot1t64','gettext-base',
+             'grub-efi-amd64-signed','shim-signed','shim-signed-common','shim-unsigned',
+             'shim-helpers-amd64-signed','mokutil']
+    if other:
+        names += ['efibootmgr']
+    if encrypted:
+        names += ['cryptsetup-bin','cryptsetup','cryptsetup-initramfs']
+    if plan['manual']:
+        names += ['libaio1t64','libdevmapper-event1.02.1','liblvm2cmd2.03','dmeventd','lvm2']
+    lines = set((MEDIA/'sha256sum.txt').read_text().splitlines())
+    result = {}
+    for package in names:
+        path, = (MEDIA/'pool/main').glob('*/*/'+package+'_*_*.deb')
+        key = hashlib.sha256(path.read_bytes()).hexdigest()+'  ./'+str(path.relative_to(MEDIA))
+        if key not in lines:
+            raise ValueError('manifest')
+        result[package]=path
+    return result
+
+
+def storage_tools(toolroot, packages):
+    # Use the offline packages without installing anything into the running session.
+    for item in ['efibootmgr','libefivar1t64','libefiboot1t64','cryptsetup-bin','libaio1t64','libdevmapper-event1.02.1','liblvm2cmd2.03','lvm2']:
+        if item in packages:
+            run('dpkg-deb','-x',packages[item],toolroot)
+    def tool(name,*args,data=None,pass_fds=()):
+        exe=toolroot/('usr/bin' if name=='efibootmgr' else 'usr/sbin')/name
+        return run('env','LD_LIBRARY_PATH='+str(toolroot/'usr/lib/x86_64-linux-gnu'),
+                   exe,*args,data=data,pass_fds=pass_fds)
+    return tool
+
+
+def volumes(stack,tool,device,plan,phrase,tag,recovery):
+    mapped = device
+    crypttab = ''
+    if phrase:
+        phase('encrypt')
+        mapper = 'dana'+tag
+        tool('cryptsetup','luksFormat','--type','luks2','--pbkdf','argon2id',
+             '--pbkdf-memory','262144','--batch-mode','--key-file','-',device,data=phrase)
+        phase('recovery')
+        add_recovery(tool,device,phrase,recovery)
+        tool('cryptsetup','open','--type','luks2','--key-file','-',device,mapper,data=phrase)
+        stack.callback(tool,'cryptsetup','close',mapper)
+        mapped='/dev/mapper/'+mapper
+        luksid=tool('cryptsetup','luksUUID',device).strip()
+        if not re.fullmatch('[a-f0-9-]{36}',luksid):
+            raise ValueError('uuid')
+        crypttab=f'{mapper} UUID={luksid} none luks,initramfs\n'
+    result={'root':mapped}
+    if plan['manual']:
+        phase('volumes')
+        vg='vg'+tag
+        def lvm(cmd,*args):
+            return tool('lvm',cmd,'--devices',mapped,'--config','backup { backup=0 archive=0 } activation { udev_sync=0 udev_rules=0 }',*args)
+        lvm('pvcreate',mapped)
+        lvm('vgcreate',vg,mapped)
+        stack.callback(lvm,'vgchange','-an',vg)
+        for key in ('root','home','swap'):
+            if plan[key]:
+                lvm('lvcreate','-L',str(plan[key])+'G','-n',key,vg)
+                result[key]='/dev/mapper/'+vg+'-'+key
+    return result,crypttab
+
+
+def signed_boot(target,bootid):
+    # The signed Debian GRUB image may look in EFI/debian or next to itself.
+    source=target/'usr/lib'
+    for name in ('BOOT','debian'):
+        folder=target/'boot/efi/EFI'/name
+        folder.mkdir(parents=True,exist_ok=True)
+        for src,dst in [('shim/shimx64.efi.signed','BOOTX64.EFI' if name=='BOOT' else 'shimx64.efi'),
+                        ('shim/mmx64.efi.signed','mmx64.efi'),
+                        ('grub/x86_64-efi-signed/grubx64.efi.signed','grubx64.efi')]:
+            shutil.copyfile(source/src,folder/dst)
+            if (source/src).read_bytes() != (folder/dst).read_bytes():
+                raise ValueError('verify')
+        (folder/'grub.cfg').write_text('search --no-floppy --fs-uuid --set=root '+bootid+
+             '\nset prefix=($root)/grub\nconfigfile $prefix/grub.cfg\n')
+
+
+def blank(dev,name,size,entry,plan,ptype):
+    # lsblk alone cannot distinguish a blank disk from unrecognized data.
+    # Hold an exclusive open while reading every byte and reject any nonzero data.
+    fd = os.open(dev, os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW)
+    try:
+        if (run('wipefs','--no-act','--output','TYPE','--noheadings',dev).strip()
+                or os.lseek(fd,0,os.SEEK_END) != size):
+            raise ValueError('occupied')
+        os.lseek(fd,0,0)
+        if subprocess.run(['cmp','-s','-n',str(size),'-','/dev/zero'],stdin=fd).returncode:
+            raise ValueError('occupied')
+    finally:
+        os.close(fd)
+    select(entry['token'], name)
+    write_table(dev,plan,ptype,False)
+
+
+def write_table(dev,plan,ptype,erase):
+    phase('erase' if erase else 'partition')
+    length = ''
+    if plan['manual']:
+        length = 'size='+str(96+1024*sum(plan[k] for k in ('root','home','swap')))+'MiB,'
+    flags=['--wipe=always','--wipe-partitions=always'] if erase else ['--wipe=never']
+    run('sfdisk','--lock=yes',*flags,dev,
+        data=('label: gpt\nsize=2MiB,type=21686148-6449-6E6F-744E-656564454649\n'
+              f"size={plan['esp']}MiB,type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n"
+              f"size={plan['boot']}MiB,type=0FC63DAF-8483-4772-8E79-3D69D8477DE4\n"
+              f'{length}type={ptype}\n'))
+
+
+def deploy(entry,user,secret,arabic,values,phrase,recovery,stack):
+    validate(user,secret)
+    name, size = entry['name'], entry['size']
+    plan = layout(size,values,phrase)
+    check_keys(phrase,recovery,secret)
+    other='reserve' in entry
+    erase=entry.get('erase') is True
+    register=erase and Path('/sys/firmware/efi/efivars').is_mount()
+    phase('inspect' if other or erase else 'verify')
+    packages = boot_files(plan,bool(phrase),other or register)
+    dev = '/dev/'+name
+    first = entry['count']+1 if other else 2
+    parts = [part_path(name,n) for n in range(first,first+3)]
+    esp, boot, data = parts
+    work=Path(stack.enter_context(tempfile.TemporaryDirectory(dir='/var/lib',prefix='dana-tools-')))
+    tool=storage_tools(work,packages)
+    ptype='CA7D7CCB-63ED-4C53-861C-1742536059CC' if phrase else (
+          'E6D6D379-F507-44C2-A23C-238F2A3DF928' if plan['manual'] else '0FC63DAF-8483-4772-8E79-3D69D8477DE4')
+    # Preflight offline tools and the caption asset before editing an existing volume.
+    if phrase:
+        tool('cryptsetup','--version')
+        if arabic and not Path('/usr/share/danaos/unlock-ar.png').is_file():
+            raise ValueError('prompt')
+    power_check()
+    check_medium(MEDIA)
+    verified_set(LIVE/'usr/share/danaos/factory',BASELINE)
+    inventory_report = diagnostic()
+    inventory_report['mode'] = 'alongside' if other else 'erase' if erase else 'empty'
+    power_check()
+    if erase:
+        if register:
+            tool('efibootmgr')
+        current_disk(entry)
+        write_table(dev,plan,ptype,True)
+        table=gpt(dev)
+        expected=['21686148-6449-6E6F-744E-656564454649',EFI,LINUX,ptype]
+        if (table['label']!='gpt' or [p['type'] for p in table['partitions']]!=expected or
+                [p['node'] for p in table['partitions']][1:]!=parts):
+            raise ValueError('disk')
+    elif other:
+        backup=extend(entry,plan,ptype,tool)
+    else:
+        blank(dev,name,size,entry,plan,ptype)
+    run('udevadm','settle','--timeout=30')
+    for index,path in enumerate(parts,1):
+        if erase:
+            p=table['partitions'][index]
+            sysfs=Path('/sys/class/block')/Path(path).name
+            if (int((sysfs/'start').read_text())*512!=p['start']*table['sectorsize']
+                    or int((sysfs/'size').read_text())*512!=p['size']*table['sectorsize']
+                    or any((sysfs/'holders').iterdir())):
+                raise ValueError('disk')
+        if (run('lsblk','-n','-d','-o','PKNAME',path).strip()!=name or
+                run('lsblk','-n','-o','MOUNTPOINTS',path).strip()):
+            raise ValueError('disk')
+        if other and int((Path('/sys/class/block')/Path(path).name/'start').read_text())*512 < entry['start']*MIB//entry['scale']:
+            raise ValueError('disk')
+    run('mkfs.vfat','-F','32',esp)
+    run('mkfs.ext4','-q','-L','DanaBoot',boot)
+    def uuid(part):
+        value=run('blkid','-s','UUID','-o','value',part).strip()
+        if not re.fullmatch('[a-fA-F0-9-]{9,36}',value):
+            raise ValueError('uuid')
+        return value
+    with ExitStack() as stack:
+        volumeset,crypttab=volumes(stack,tool,data,plan,phrase,os.urandom(5).hex(),recovery)
+        rootdev=volumeset['root']
+        run('mkfs.ext4','-q','-L','DanaOS',rootdev)
+        if 'home' in volumeset:
+            run('mkfs.ext4','-q','-L','DanaHome',volumeset['home'])
+        if 'swap' in volumeset:
+            run('mkswap',volumeset['swap'])
+        target = Path(tempfile.mkdtemp(dir='/run',prefix='dana-install-'))
+        stack.callback(target.rmdir)
+        def mount(device, dst, *flags):
+            dst.mkdir(parents=True,exist_ok=True)
+            run('mount',*flags,device,dst)
+            stack.callback(run,'umount',dst)
+        mount(rootdev,target)
+        install_report(target,inventory_report,False)
+        mount(boot,target/'boot')
+        if 'home' in volumeset:
+            mount(volumeset['home'],target/'home')
+        phase('copy')
+        # The live kernel links /boot and /usr/lib/modules across the new filesystem boundary.
+        run('cp','-a','--one-file-system','--',*(x for x in LIVE.iterdir() if x.name!='boot'),target)
+        run('cp','-a','--one-file-system',str(LIVE/'boot')+'/.',target/'boot')
+        mount(esp,target/'boot/efi')
+        bootid=uuid(boot)
+        fstab=(f'UUID={uuid(rootdev)} / ext4 defaults 0 1\nUUID={bootid} /boot ext4 defaults 0 2\n'
+               f'UUID={uuid(esp)} /boot/efi vfat umask=0077 0 2\n')
+        if 'home' in volumeset:
+            fstab+=f"UUID={uuid(volumeset['home'])} /home ext4 defaults 0 2\n"
+        if 'swap' in volumeset:
+            fstab+=f"UUID={uuid(volumeset['swap'])} none swap sw 0 0\n"
+        (target/'etc/fstab').write_text(fstab)
+        if other:
+            directory=target/'var/lib/danaos'
+            directory.mkdir(exist_ok=True)
+            path=directory/'partition-table-before.sfdisk'
+            path.touch(mode=0o600)
+            path.write_text(backup)
+        if crypttab:
+            unlock_prompt(target,arabic)
+            (target/'etc/crypttab').write_text(crypttab)
+        (target/'etc/initramfs-tools/conf.d/resume').write_text('RESUME=none\n')
+        (target/'etc/hostname').write_text('danaos\n')
+        (target/'etc/hosts').write_text('127.0.0.1 localhost\n127.0.1.1 danaos\n::1 localhost ip6-localhost\n')
+        (target/'etc/machine-id').write_text('')
+        (target/'etc/apt/sources.list').write_text('')
+        shutil.copyfile('/usr/share/danaos/updates.sources',target/'etc/apt/sources.list.d/debian.sources')
+        if arabic:
+            (target/'etc/danaos').mkdir(exist_ok=True)
+            (target/'etc/danaos/greeter-ar').touch()
+            cfg=target/'etc/skel/.config/DanaOS'
+            cfg.mkdir(parents=True,exist_ok=True)
+            (cfg/'Desktop.ini').write_text('[General]\narabic=true\n')
+            legacy=cfg.parent/'danaos/settings.json'
+            legacy.parent.mkdir(parents=True,exist_ok=True)
+            defaults=json.loads(legacy.read_text()) if legacy.exists() else {}
+            legacy.write_text(json.dumps(dict(defaults,language='ar')))
+        for folder in ('dev','sys','proc'):
+            mount('/'+folder,target/folder,'--bind')
+        mount('/dev/pts',target/'dev/pts','--bind')
+        mount('/run/udev',target/'run/udev','--bind')
+        phase('account')
+        account(user,secret,target)
+        phase('boot')
+        def inside(*args):
+            return run('chroot',target,*args)
+        debs = []
+        for path in packages.values():
+            shutil.copyfile(path,target/'tmp'/path.name)
+            debs.append('/tmp/'+path.name)
+        inside('dpkg','-i',*debs)
+        if crypttab or plan['manual']:
+            inside('update-initramfs','-u','-k','all')
+        for path in packages.values():
+            (target/'tmp'/path.name).unlink()
+        if not other:
+            inside('grub-install','--target=i386-pc','--recheck',dev)
+        themed=setup_menu(target,inside,arabic,entry,inventory_report['devices'])
+        inside('update-grub')
+        if ('vmlinuz-' not in (target/'boot/grub/grub.cfg').read_text()
+                or inside('dpkg','--audit').strip()):
+            raise ValueError('verify')
+        inside('grub-script-check','/boot/grub/grub.cfg')
+        grub=(target/'boot/grub/grub.cfg').read_text()
+        if (other and 'dana-previous' not in grub) or (themed and '--class dana-start' not in grub):
+            raise ValueError('verify')
+        verified_set(target/'usr/share/danaos/factory',BASELINE)
+        if other:
+            original = prior_loader(entry['esp'])
+            if any(entry[key]!=value for key,value in original.items()):
+                raise ValueError('efi')
+        # Publish the signed boot files only after verifying the copied system.
+        signed_boot(target,bootid)
+        install_report(target,inventory_report,True)
+        for folder in (target,target/'boot',target/'boot/efi'):
+            run('sync','-f',folder)
+    if other or register:
+        tool('efibootmgr','--create','--disk',dev,'--part',str(first),'--label','DanaOS',
+             '--loader',r'\EFI\BOOT\BOOTX64.EFI')
+    phase('complete')
+
+
+def wake_supported():
+    return any((rtc / 'wakealarm').exists() for rtc in Path('/sys/class/rtc').glob('rtc[0-9]*'))
+
+
+def prepare_wake(sysfs=Path('/sys'), module=None):
+    # Native devices use their own firmware and RTC. Only the QEMU light
+    # sleep path needs a bridge between the RTC alarm and a wake IRQ.
+    def read(key):
+        try:
+            return (sysfs/key).read_text().strip()
+        except OSError:
+            return ''
+    if read('class/dmi/id/sys_vendor') != 'QEMU' or '[s2idle]' not in read('power/mem_sleep'):
+        return
+    if read('module/dana_rtc/initstate') == 'live':
+        return
+    if module is None:
+        module = Path('/usr/lib/danaos/rtc')/os.uname().release/'dana_rtc.ko'
+    if ((sysfs/'firmware/acpi/tables/HPET').exists() or
+            read('class/rtc/rtc0/name').split()[:1] != ['rtc_cmos'] or
+            read('class/rtc/rtc0/device/power/wakeup') != 'enabled' or
+            read('kernel/irq/8/actions') != 'rtc0' or
+            not module.is_file() or ('[none]' not in read('kernel/security/lockdown') and
+                (not module.with_suffix('.der').is_file() or
+                 not module.read_bytes().endswith(b'~Module signature appended~\n')))):
+        # Signature trust always remains the kernel's decision.
+        raise ValueError('lightwake')
+    try:
+        run('/usr/sbin/insmod', str(module))
+    except (OSError, subprocess.CalledProcessError):
+        if read('module/dana_rtc/initstate') != 'live':
+            raise ValueError('lightwake') from None
+
+
+def wake(args, now):
+    # Use a system alarm timer, so it coexists with other applications' alarms.
+    # The job is fixed, expires once and is never persisted across reboot.
+    if args == ['cancel']:
+        run('systemctl','stop','dana-wake.timer')
+        return
+    if len(args) != 1 or not re.fullmatch('[1-9][0-9]{0,3}', args[0]) or int(args[0]) > 1440:
+        raise ValueError('usage')
+    if not wake_supported():
+        raise ValueError('noclock')
+    prepare_wake()
+    when = now + int(args[0]) * 60
+    run('systemd-run','--unit=dana-wake','--collect','--timer-property=WakeSystem=yes',
+        '--timer-property=AccuracySec=1s','--timer-property=RemainAfterElapse=no',
+        '--on-calendar=@' + str(when), '/usr/bin/true')
+
+
+def main():
+    display=os.environ.get('WAYLAND_DISPLAY','')
+    os.environ.clear()
+    os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LANG='C.UTF-8',
+                      DEBIAN_FRONTEND='noninteractive', HOME='/root' if os.geteuid()==0 else '/')
+    action, *args = sys.argv[1:]
+    if action=='editor' and args==['auto']:
+        from configparser import ConfigParser
+        cfg=ConfigParser(interpolation=None,strict=False)
+        cfg.read(Path(pwd.getpwuid(os.getuid()).pw_dir)/'.config/DanaOS/Desktop.ini')
+        args=['ar' if cfg.getboolean('General','arabic',fallback=False) else 'en']
+    if action=='editor' and args in (['en'],['ar']):
+        editor(args[0],display)
+        return
+    if action=='targets' and args==['erase']:
+        print(json.dumps(replacements()))
+        return
+    if action == 'targets' and not args:
+        print(json.dumps(disks()))
+        return
+    if action == 'diagnose' and not args:
+        info = diagnostic()
+        print(json.dumps(dict(info,token=digest(' '.join(info['missing'])))))
+        return
+    if action == 'preview' and not args:
+        print(json.dumps(simulate()))
+        return
+    if os.geteuid() != 0:
+        raise ValueError('denied')
+    os.chdir('/')
+    os.umask(0o022)
+    if action in ('upgrade','refresh','firmware','install','dana-update','restore','resume-update',
+                  'auto-on','auto-off','scheduled'):
+        lockfd = os.open('/run/dana-maintenance.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+        try:
+            fcntl.flock(lockfd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError('busy') from None
+        if action in ('upgrade','firmware') and (STATE/'pending').exists():
+            raise ValueError('pending')
+    if action in ('dana-update','restore','resume-update','auto-on','auto-off','scheduled') and not args:
+        maintenance(action)
+    elif action == 'firmware' and len(args)==1:
+        firmware(args[0])
+    elif action == 'wake':
+        wake(args, int(time.time()))
+    elif action=='alongside' and len(args)==1:
+        os.unshare(os.CLONE_NEWNS)
+        run('mount','--make-rprivate','/')
+        print(json.dumps(alongside(int(args[0]))))
+    elif action == 'refresh' and not args:
+        phase('refresh')
+        run(*APT, '-o', 'APT::Update::Error-Mode=any', 'update')
+        print(json.dumps(simulate()))
+    elif action == 'upgrade' and len(args) == 1:
+        upgrade(args[0])
+    elif action in ('install','create') and not args:
+        form = json.loads(sys.stdin.buffer.read(4097))
+        user, secret = form['user'], form['password']
+        validate(user,secret)
+        if action == 'create':
+            account(user,secret)
+        else:
+            lock=os.open('/run/dana-install.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            os.unshare(os.CLONE_NEWNS)
+            run('mount','--make-rprivate','/')
+            entry=install_target(form)
+            with ExitStack() as stack:
+                deploy(entry,user,secret,form.get('arabic') is True,form.get('layout',{}),
+                       form.get('passphrase',''),form.get('recovery',''),stack)
+    else:
+        raise ValueError('usage')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        # Never forward a command line, an authentication prompt or user input.
+        print('!command', Path(error.cmd[0]).name, error.returncode,flush=True)
+        if error.cmd[0] in ('apt-get', 'chroot', 'sfdisk','cp','mount','umount') and 'chpasswd' not in error.cmd:
+            print((error.stdout or '')[-900:],file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        reason = str(error) if type(error) is ValueError and re.fullmatch('[a-z]+', str(error)) else 'invalid'
+        sys.exit('!'+reason)

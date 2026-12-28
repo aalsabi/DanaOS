@@ -1,0 +1,131 @@
+#!/usr/bin/python3 -I
+"""Per-request BlueZ agent. Never take over system-wide pairing."""
+import re
+import sys
+import select
+import dbus
+import dbus.service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+AGENT = 'org.bluez.Agent1'
+PATH = '/org/danaos/Settings/Pair'
+
+
+class Rejected(dbus.DBusException):
+    _dbus_error_name = 'org.bluez.Error.Rejected'
+
+
+def method(signature='', result=''):
+    return dbus.service.method(AGENT, in_signature=signature, out_signature=result,
+                               sender_keyword='sender')
+
+
+class Agent(dbus.service.Object):
+    def check(self, sender, device=None):
+        if sender != self.bluez or (device is not None and device != self.device):
+            raise Rejected()
+
+    def ask(self, prompt):
+        print(prompt, flush=True)
+        if not select.select([sys.stdin], [], [], 60)[0]:
+            raise Rejected()
+        result = sys.stdin.readline(40).strip()
+        if not result:
+            raise Rejected()
+        return result
+
+    @method('o', 's')
+    def RequestPinCode(self, dev, sender=None):
+        self.check(sender, dev)
+        pin = self.ask('pin')
+        if not re.fullmatch('[ -~]{1,16}', pin):
+            raise Rejected()
+        return pin
+
+    @method('o', 'u')
+    def RequestPasskey(self, dev, sender=None):
+        self.check(sender, dev)
+        code = self.ask('number')
+        if not re.fullmatch('[0-9]{1,6}', code):
+            raise Rejected()
+        return int(code)
+
+    @method('os')
+    def DisplayPinCode(self, dev, pin, sender=None):
+        self.check(sender, dev)
+        if not re.fullmatch('[ -~]{1,16}', pin):
+            raise Rejected()
+        print('display', pin, flush=True)
+
+    @method('ouq')
+    def DisplayPasskey(self, dev, code, typed, sender=None):
+        self.check(sender, dev)
+        print('display %06d' % code, flush=True)
+
+    @method('ou')
+    def RequestConfirmation(self, dev, code, sender=None):
+        self.check(sender, dev)
+        if self.ask('confirm %06d' % code) != 'yes':
+            raise Rejected()
+
+    @method('o')
+    def RequestAuthorization(self, dev, sender=None):
+        self.check(sender, dev)
+        if self.ask('confirm') != 'yes':
+            raise Rejected()
+
+    @method('os')
+    def AuthorizeService(self, dev, uuid, sender=None):
+        self.check(sender, dev)
+        raise Rejected()
+
+    @method()
+    def Cancel(self, sender=None):
+        self.check(sender)
+        self.loop.quit()
+
+    @method()
+    def Release(self, sender=None):
+        self.Cancel(sender)
+
+
+def pair(address):
+    if not re.fullmatch('(?:[0-9A-F]{2}:){5}[0-9A-F]{2}', address):
+        return False
+    DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    owner = bus.get_name_owner('org.bluez')
+    objects = dbus.Interface(bus.get_object(owner, '/'), 'org.freedesktop.DBus.ObjectManager')
+    paths = [path for path, data in objects.GetManagedObjects().items()
+             if data.get('org.bluez.Device1', {}).get('Address') == address]
+    if len(paths) != 1:
+        return False
+    agent = Agent(bus, PATH)
+    agent.device, agent.bluez, agent.loop = paths[0], owner, GLib.MainLoop()
+    manager = dbus.Interface(bus.get_object(owner, '/org/bluez'), 'org.bluez.AgentManager1')
+    remote = dbus.Interface(bus.get_object(owner, paths[0]), 'org.bluez.Device1')
+    paired = False
+    def success():
+        nonlocal paired
+        paired = True
+        agent.loop.quit()
+    manager.RegisterAgent(PATH, 'KeyboardDisplay')
+    try:
+        remote.Pair(reply_handler=success, error_handler=lambda error: agent.loop.quit(), timeout=100)
+        agent.loop.run()
+        if not paired:
+            try:
+                remote.CancelPairing(timeout=3)
+            except dbus.DBusException:
+                pass
+    finally:
+        manager.UnregisterAgent(PATH)
+    return paired
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(0 if len(sys.argv)==2 and pair(sys.argv[1]) else 1)
+    except dbus.DBusException:
+        sys.exit(1)

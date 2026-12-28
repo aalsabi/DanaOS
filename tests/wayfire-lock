@@ -1,0 +1,114 @@
+#!/bin/bash
+# No input injection, password attempts or interaction with a real login session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1
+export WLR_RENDER_DRM_DEVICE=${WLR_RENDER_DRM_DEVICE:-/dev/dri/renderD128}
+export WAYFIRE_PLUGIN_PATH="$PWD/build/release"
+export PATH="$WAYFIRE_PLUGIN_PATH:$PWD/lock:$PATH"
+mkdir -p .work
+XDG_RUNTIME_DIR=$(mktemp -d "$PWD/.work/lock.XXXXXX")
+export XDG_RUNTIME_DIR
+export HOME="$XDG_RUNTIME_DIR/home" XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config" XDG_DATA_HOME="$XDG_RUNTIME_DIR/data" XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache" XDG_STATE_HOME="$XDG_RUNTIME_DIR/state"
+mkdir "$HOME"
+mkdir -p "$XDG_DATA_HOME/applications" "$XDG_DATA_HOME/icons/hicolor/128x128/apps"
+cp build/release/org.danaos.*.desktop "$XDG_DATA_HOME/applications/"
+cp packaging/icons/*.png "$XDG_DATA_HOME/icons/hicolor/128x128/apps/"
+if [[ ${DANA_TEST_RTL:-0} == 1 ]]; then
+    mkdir -p "$XDG_CONFIG_HOME/DanaOS" "$XDG_CONFIG_HOME/danaos"
+    printf '[General]\narabic=true\ndark=true\ndockEdge=left\n' >"$XDG_CONFIG_HOME/DanaOS/Desktop.ini"
+    echo '{"language":"ar","appearance":"dark"}' >"$XDG_CONFIG_HOME/danaos/settings.json"
+fi
+echo "Isolated lock logs at $XDG_RUNTIME_DIR"
+cat >"$XDG_RUNTIME_DIR/config.ini" <<INI
+[core]
+plugins = autostart place blur session-lock dana-session dana-frame
+xwayland = false
+[autostart]
+autostart_wf_shell = false
+INI
+sed -n '/^\[blur\]/,/^toggle =/p' session/wayfire.ini >>"$XDG_RUNTIME_DIR/config.ini"
+# Prevent activation of desktop portals or unrelated services on the private test bus.
+sed '/<standard_session_servicedirs/d' /usr/share/dbus-1/session.conf >"$XDG_RUNTIME_DIR/bus.conf"
+dbus-run-session --config-file="$XDG_RUNTIME_DIR/bus.conf" -- bash -eu <<'INNER'
+cd "$XDG_RUNTIME_DIR"
+wayfire -c "$PWD/config.ini" >log 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+export WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland
+for n in {1..50}; do test -S "$WAYLAND_DISPLAY" && break; sleep .1; done
+test -S "$WAYLAND_DISPLAY"
+for n in {1..50}; do grep -Fq "$WAYFIRE_PLUGIN_PATH/libdana-session.so" "/proc/$server/maps" && break; sleep .1; done
+grep -Fq "$WAYFIRE_PLUGIN_PATH/libdana-session.so" "/proc/$server/maps"
+grep -Fq "$WAYFIRE_PLUGIN_PATH/libdana-frame.so" "/proc/$server/maps"
+WAYLAND_DEBUG=client dana-shell >shell 2>&1 &
+desktop=$!
+for n in {1..50}; do grep -q 'get_layer_surface.*dana-dock' shell && break; sleep .1; done
+grep -q 'get_layer_surface.*dana-dock' shell
+dana-notes >notes 2>&1 &
+app=$!
+for n in {1..50}; do dana-compatctl windows --json >before 2>/dev/null && grep -q 'org.danaos.Notes' before && break; sleep .1; done
+grep -q 'org.danaos.Notes' before
+test "$(grep -c 'get_layer_surface.*dana-dock' shell)" -eq 2
+test "$(grep -c 'get_layer_surface.*dana-bar' shell)" -eq 2
+if command -v wlr-randr >/dev/null; then wlr-randr --json >outputs.json; fi
+dana-compatctl groups
+sleep .3
+grep -q "get_layer_surface.*dana-groups" shell
+dana-compatctl groups
+notice() {
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify 'Test' 0 '' 'Private' 'Fixture' '[]' "{'transient': <true>}" 450 >/dev/null
+}
+notice
+sleep .7
+grep -q 'get_layer_surface.*dana-banner' shell
+broker=(gdbus call --session -d org.danaos.Compat -o /Compat -m)
+"${broker[@]}" org.danaos.Compat.Request minimize 1 | grep -q false
+"${broker[@]}" org.danaos.Compat.MenuAction 1 newTab | grep -q false
+echo "PASS: frame plugin loaded and unauthorized menu command rejected"
+if [[ ${DANA_TEST_MEDIA:-0} == 1 ]];then
+    wtype -s 3500 &
+    sleep .6
+    for output in HEADLESS-1 HEADLESS-2; do
+        grim -o "$output" "$output.png"
+        test "$(stat -c %s "$output.png")" -gt 20000
+    done
+    dana-test-capture >recording.log 2>&1 &
+    recording=$!
+    for n in {1..50}; do test -f recording-started && break; sleep .1; done
+    test -f recording-started
+    sleep .5
+    timeout 5 dana-apps --probe >apps 2>&1 &
+    launcher=$!
+    sleep .45
+    grim -o HEADLESS-2 launcher.png
+    wait "$launcher"
+    grep -q 'Keyboard=1' apps
+    kill -0 "$recording"
+fi
+WAYLAND_DEBUG=client dana-lock >trace 2>&1 &
+locker=$!
+for n in {1..50}; do grep -q 'ext_session_lock_v1.*locked(' trace && break; sleep .1; done
+grep -q 'ext_session_lock_v1.*locked(' trace
+test "$(grep -c 'ext_session_lock_v1.*get_lock_surface(' trace)" -ge 2
+sleep .5
+"${broker[@]}" org.danaos.Compat.Snapshot >locked
+grep -q '"inhibited":true' locked
+grep -q '"windows":\[\]' locked
+kill -0 "$desktop" "$app" "$server" "$locker"
+# The same sender should get a visible transient banner before locking, never during it.
+before_banners=$(grep -c 'get_layer_surface.*dana-banner' shell || :)
+notice
+sleep .5
+test "$(grep -c 'get_layer_surface.*dana-banner' shell || :)" -eq "$before_banners"
+dana-compatctl capabilities --json | python3 -c 'import json,sys;assert json.load(sys.stdin)==[]'
+echo "PASS: no new notification surface and no published app actions while locked"
+
+if [[ ${DANA_TEST_MEDIA:-0} == 1 ]];then
+    wait "$recording"
+    echo 'PASS: DanaCapture saved PNG and stopped WebM on lock with Apps on the test desktop'
+fi
+echo 'PASS: unauthorized request rejected, two outputs locked, running window redacted'
+INNER

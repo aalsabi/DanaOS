@@ -1,0 +1,33 @@
+#!/bin/sh
+# This file is sourced by the installed login and desktop launchers only.
+dana_display_env() {
+    unset DANA_QEMU_COPY
+    grep -qx QEMU /sys/class/dmi/id/sys_vendor 2>/dev/null || return 0
+    count=0
+    for card in /sys/class/drm/card[0-9]*/device; do
+        case "$card" in *-*) continue ;; esac
+        case "$(readlink "$card/driver" || :)" in
+            */bochs-drm)
+                export LP_NUM_THREADS=0
+                return 0 ;;
+            */virtio_gpu|*/virtio-pci)
+                # Bit 0 advertises VIRGL. Only use linear CPU readback on 2D cards.
+                file=
+                for f in "$card"/virtio*/features "$card/features"; do
+                    [ ! -r "$f" ] || file=$f
+                done
+                [ -n "$file" ] && grep -q '^0' "$file" || return 0
+                count=$((count+1)) ;;
+            *) return 0 ;;
+        esac
+    done
+    [ "$count" -ge 1 ] || return 0
+    export LP_NUM_THREADS=0
+    [ "$count" -ge 2 ] || return 0
+    [ -f /usr/lib/danaos/virtio/libwlroots-0.18.so ] || return 0
+    # A distribution ABI update takes priority until the private build is renewed.
+    [ "$(dpkg-query -W -f='${Version}' libwlroots-0.18 2>/dev/null || :)" = 0.18.2-3 ] || return 0
+    export DANA_QEMU_COPY=1 LD_LIBRARY_PATH="/usr/lib/danaos/virtio${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+}
+dana_display_env
+unset -f dana_display_env

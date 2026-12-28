@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in -h|--help) echo 'tools/run-nested [--headless]  (requires Wayfire 0.9, private D-Bus and a render node)';exit;; esac
+base=$PWD
+test -x build/release/dana-shell || tools/build
+command -v wayfire >/dev/null || { echo 'Install the build and session dependencies listed in README.md' >&2;exit 1; }
+unset DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE
+host_runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+if [ "${1:-}" = --headless ]; then
+ export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER_ALLOW_SOFTWARE=1
+ unset WAYLAND_DISPLAY DISPLAY
+elif [ -n "${WAYLAND_DISPLAY:-}" ]; then
+ if [[ $WAYLAND_DISPLAY != /* ]]; then export WAYLAND_DISPLAY="$host_runtime/$WAYLAND_DISPLAY";fi
+ export WLR_BACKENDS=wayland
+elif [ -n "${DISPLAY:-}" ]; then
+ export WLR_BACKENDS=x11 XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+else echo 'No parent display. Use --headless on a DRM-capable machine.' >&2;exit 1;fi
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state"
+mkdir -p -m 700 "$HOME"/{Desktop,Documents,Downloads} "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
+mkdir "$HOME/Documents/Projects" "$HOME/Documents/تقارير 2026"
+printf '%s\n' 'Welcome to DanaOS' >"$HOME/Documents/plan.md"
+printf '%s\n' 'الواجهة العربية' >"$HOME/Documents/ملاحظة.txt"
+export PATH="$base/build/release:$base/session:$base/lock:$PATH"
+export WAYFIRE_PLUGIN_PATH="$base/build/release${WAYFIRE_PLUGIN_PATH:+:$WAYFIRE_PLUGIN_PATH}"
+export QT_QPA_PLATFORM=wayland XDG_CURRENT_DESKTOP=DanaOS DANA_DEMO=1
+dbus-run-session -- wayfire -c "$base/session/wayfire.ini"

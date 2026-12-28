@@ -1,0 +1,438 @@
+#!/usr/bin/python3
+"""Private, opt-in file synchronisation for a single DanaOS user session."""
+import fcntl
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import uuid
+
+os.umask(0o077)
+base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")/"danaos/cloud"
+runtime = Path(os.environ["XDG_RUNTIME_DIR"])/"dana-cloud"
+config = base/"pair.conf"
+key = runtime/"unlock"
+enabled = base/"enabled"
+manifest = base/"files.json"
+status = base/"status.json"
+profile = base/"profile"
+# Never inherit remote overrides, passwords, logging flags or destructive options.
+env = {k:v for k,v in os.environ.items() if not k.startswith("RCLONE_")}
+
+
+def save(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w") as tmp:
+        tmp.write(data)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp.name, path)
+
+
+def report(state, **details):
+    save(status, json.dumps(dict(state=state, time=int(time.time()), **details)))
+
+
+def rclone(*args, cfg=config, unlock=key, interactive=False, timeout=1200):
+    cmd = ["rclone", "--config", str(cfg), "--password-command",
+           shlex.join(["/usr/bin/cat", str(unlock)]), "--ask-password=false",
+           "--retries=1", "--low-level-retries=2", "--contimeout=15s", "--timeout=90s",
+           "--drive-skip-shortcuts", "--drive-skip-gdocs", *args]
+    io = {} if interactive else dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL)
+    return subprocess.run(cmd, check=True, timeout=timeout, env=env, **io).stdout
+
+
+def private(path):
+    return (path.is_file() and not path.is_symlink() and path.owner() == base.owner()
+            and path.stat().st_mode & 0o077 == 0)
+
+
+def encrypted(path):
+    if not private(path):
+        return False
+    with path.open("rb") as f:
+        return b"\nRCLONE_ENCRYPT_V0:\n" in f.read(100)
+
+
+def ask_google_client():
+    print("Google OAuth • Desktop client\n"
+          "If rclone reached its limit, enter your Google Cloud desktop client ID here.\n"
+          "إذا وصل rclone إلى الحد، أدخل معرّف تطبيق سطح المكتب الخاص بك.\n"
+          "Press Enter for the shared client / اضغط Enter لاستخدام المعرّف المشترك.")
+    client = input("Client ID / معرّف التطبيق: ").strip()
+    if not client:
+        return "", ""
+    return client, getpass.getpass("Client secret / سرّ التطبيق (ليس كلمة مرور Google): ")
+
+
+def prepare_google(cfg, client, secret, unlock=key):
+    # Use a new private runtime directory. No client secret in argv, environment
+    # variables or logs. Encrypt before letting rclone open the browser.
+    if client or secret:
+        if (not re.fullmatch(r"[a-zA-Z0-9_-]{1,200}\.apps\.googleusercontent\.com", client)
+                or not re.fullmatch(r"[a-zA-Z0-9_-]{8,256}", secret)):
+            raise ValueError
+    with cfg.open("x") as stream:
+        if client:
+            stream.write("[google]\ntype = drive\nclient_id = "+client+"\nclient_secret = "+secret+"\n")
+    try:
+        rclone("config", "encryption", "set", cfg=cfg, unlock=unlock)
+        if not encrypted(cfg):
+            raise ValueError
+    finally:
+        cfg.with_name(cfg.name+".old").unlink(missing_ok=True)
+
+
+def authorize_google(client, scope, cfg=config, unlock=key, timeout=1200):
+    if scope not in ("drive.file", "drive"):
+        raise ValueError
+    command = ("update", "google") if client else ("create", "google", "drive")
+    opts = dict(cfg=cfg, unlock=unlock)
+    rclone("config", *command, "scope", scope, "config_is_local", "true", "--no-output",
+           timeout=timeout, **opts)
+    if not encrypted(cfg):
+        raise ValueError
+    data = json.loads(rclone("config", "dump", **opts))["google"]
+    if (data.get("type") != "drive" or data.get("scope") != scope or not data.get("token")
+            or data.get("client_id", "") != client):
+        raise ValueError
+
+
+def setup(scope, google_only=False):
+    # rclone itself handles Apple authentication and 2FA inside a terminal.
+    # A failed setup never replaces or enables an existing profile.
+    if config.exists() or not sys.stdin.isatty():
+        raise ValueError
+    print("DanaOS • Google Drive" if google_only else "DanaOS • iCloud Drive + Google Drive")
+    print("Choose a NEW local sync passphrase. Do not use your Apple or Google password.\n"
+          "أنشئ عبارة مرور محلية للمزامنة تختلف عن كلمة مرور Apple وGoogle.")
+    password = getpass.getpass("Sync passphrase / عبارة المرور (12+): ")
+    if len(password.strip()) < 12 or password != getpass.getpass("Repeat / تأكيد: "):
+        raise ValueError
+    with tempfile.TemporaryDirectory(dir=runtime) as d:
+        temp = Path(d)/"pair.conf"
+        client, client_secret = ask_google_client()
+        secret = Path(d)/"unlock"
+        secret.write_text(password+"\n")
+        opts = dict(cfg=temp, unlock=secret)
+        prepare_google(temp, client, client_secret, secret)
+        if not google_only:
+            print("In rclone choose n, name apple, storage iclouddrive, service drive.\n"
+                  "Complete Apple sign-in and 2FA, confirm, then quit with q.\n"
+                  "اختر n ثم الاسم apple ثم iclouddrive ثم drive. بعد التحقق وافق ثم اختر q.",
+                  flush=True)
+            rclone("config", interactive=True, **opts)
+            if not encrypted(temp):
+                raise ValueError
+            data = json.loads(rclone("config", "dump", **opts))
+            names = {"apple", "google"} if client else {"apple"}
+            if (set(data) != names or data["apple"].get("type") != "iclouddrive"
+                    or data["apple"].get("service", "drive") not in ("", "drive")):
+                raise ValueError
+        print("Continue with Google in the browser / أكمل ربط Google في المتصفح", flush=True)
+        authorize_google(client, scope, **opts)
+        # Check configuration without listing unrelated Drive folders.
+        expected = {b"google:"} if google_only else {b"apple:", b"google:"}
+        if set(rclone("listremotes", **opts).splitlines()) != expected:
+            raise ValueError
+        save(profile, "google" if google_only else "pair")
+        enabled.unlink(missing_ok=True)
+        manifest.unlink(missing_ok=True)
+        save(config, temp.read_text())
+        save(key, secret.read_text())
+        report("ready")
+
+
+def unlock_config():
+    if not encrypted(config) or not sys.stdin.isatty():
+        raise ValueError
+    with tempfile.TemporaryDirectory(dir=runtime) as d:
+        secret = Path(d)/"unlock"
+        secret.write_text(getpass.getpass("Sync passphrase / عبارة مرور المزامنة: ")+"\n")
+        if set(rclone("listremotes", unlock=secret).splitlines()) not in ({b"google:"},{b"apple:",b"google:"}):
+            raise ValueError
+        save(key, secret.read_text())
+    report("ready")
+
+
+def listing(root):
+    # A provider checksum is only a cache hint. Verify transfers by SHA-256.
+    hints = ("--hash-type", "MD5") if root.startswith("google:") else ()
+    items = json.loads(rclone("lsjson", root, "-R", "--files-only", *hints))
+    result = {}
+    for entry in items:
+        name = entry["Path"]
+        if (not name or name in result or any(part in ("", ".", "..") for part in name.split("/"))
+                or any(ord(ch)<32 for ch in name) or entry["Size"] < 0):
+            raise ValueError
+        meta = [entry["Size"], entry.get("ModTime"), entry.get("ID")]
+        if Path(root).is_absolute():
+            local = Path(root)/name
+            checked_local(local)
+            info = local.stat(follow_symlinks=False)
+            meta.extend([info.st_ino, info.st_ctime_ns])
+        elif hints:
+            meta.append(entry.get("Hashes") or {})
+        result[name] = meta
+    return result
+
+
+def digest(path):
+    # The two providers do not have a common native content hash.
+    value = rclone("hashsum", "SHA-256", "--download", path).splitlines()
+    if len(value) != 1:
+        raise ValueError
+    h = value[0].split()[0].decode("ascii")
+    if len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
+        raise ValueError
+    return h
+
+
+def checked_local(path):
+    # Never follow symlinks out of the user-selected local tree, including
+    # links in intermediate directory components or in backup locations.
+    p = Path(path)
+    if p.is_absolute():
+        home = Path.home()
+        current = home
+        for part in p.relative_to(home).parts:
+            current = current/part
+            if current.is_symlink() or current.is_mount():
+                raise ValueError
+
+
+def folder_pair():
+    remotes = set(rclone("listremotes").splitlines())
+    if remotes == {b"google:"}:
+        return (str(Path.home()/"DanaOS-Google/Sync"), "google:DanaOS-Google/Sync")
+    if remotes == {b"apple:", b"google:"}:
+        return ("apple:DanaOS/Sync", "google:DanaOS/Sync")
+    raise ValueError
+
+
+def reconcile(automatic, roots=None):
+    roots = roots or folder_pair()
+    for root in roots:
+        checked_local(root)
+        if Path(root).is_absolute() and Path(root).exists():
+            for d, dirs, files in os.walk(root):
+                for name in dirs+files:
+                    p = Path(d)/name
+                    if p.is_symlink() or p.is_mount() or not (p.is_dir() or p.is_file()):
+                        raise ValueError
+    old = json.loads(manifest.read_text()) if manifest.exists() else {}
+    if not isinstance(old, dict):
+        raise ValueError
+    if not manifest.exists():
+        for root in roots:
+            rclone("mkdir", root)
+    sides = [listing(r) for r in roots]
+    names = sorted(set(sides[0]) | set(sides[1]))
+    # Reject duplicate and case/normalization ambiguous paths before copying.
+    seen = {}
+    for name in names:
+        parts = name.split("/")
+        for n in range(1, len(parts)+1):
+            path = "/".join(parts[:n])
+            norm = unicodedata.normalize("NFC", path).casefold()
+            shape = (path, n == len(parts))
+            if seen.setdefault(norm, shape) != shape:
+                raise ValueError
+    new, missing, conflicts, pending = {}, [], [], {}
+    copied = 0
+    for name in names:
+        if automatic and not enabled.is_file():
+            report("paused")
+            return
+        last = old.get(name)
+        files = [r+"/"+name for r in roots]
+        for path in files:
+            checked_local(path)
+        info = [s.get(name) for s in sides]
+        if last and None in info:
+            # Never infer that a user wants either deletion or resurrection.
+            missing.append(name)
+            pending[name] = [digest(path) if i else None for path, i in zip(files, info)]
+            new[name] = last
+            continue
+        if last and last["meta"] == info and all(i[1] for i in info):
+            new[name] = last
+            continue
+        hashes = [digest(f) if i else None for i, f in zip(info, files)]
+        if hashes[0] != hashes[1]:
+            if None in hashes:
+                dest = hashes.index(None)
+            elif last and last["hash"] in hashes:
+                dest = hashes.index(last["hash"])
+            else:
+                conflicts.append(name)
+                pending[name] = hashes
+                if last:
+                    new[name] = last
+                continue
+            source = 1-dest
+            options = ["--immutable"]
+            if hashes[dest]:
+                parent = name.rpartition("/")[0]
+                backup = roots[dest].rsplit("/",1)[0]+"/Versions/"+uuid.uuid4().hex
+                if parent:
+                    backup += "/"+parent
+                checked_local(backup)
+                options = ["--ignore-times", "--backup-dir", backup]
+                if digest(files[dest]) != hashes[dest]:
+                    raise ValueError
+            # Never replace an unexpected new file or silently drop the prior version.
+            if automatic and not enabled.is_file():
+                report("paused")
+                return
+            for path in files:
+                checked_local(path)
+            rclone("copyto", *options, "--", files[source], files[dest])
+            if digest(files[dest]) != hashes[source]:
+                raise ValueError
+            hashes[dest] = hashes[source]
+            copied += 1
+            info[dest] = None  # A post-copy stat is required before caching metadata.
+        new[name] = {"hash": hashes[0], "meta": info}
+    if copied:
+        final = [listing(r) for r in roots]
+        for name, record in new.items():
+            if None in record["meta"]:
+                for i in (0, 1):
+                    if record["meta"][i] is None:
+                        if digest(roots[i]+"/"+name) != record["hash"]:
+                            raise ValueError
+                        record["meta"][i] = final[i][name]
+    save(manifest, json.dumps(new))
+    report("done", copied=copied, conflicts=conflicts, missing=missing,
+           pending=pending, review=uuid.uuid4().hex)
+
+
+def resolve():
+    """Resolve only the selected file from the last review, under the normal profile lock."""
+    if not private(key) or not encrypted(config) or not private(status):
+        raise ValueError
+    request = json.loads(sys.stdin.buffer.read(65536))
+    previous = json.loads(status.read_text())
+    name = request["name"]
+    if (previous.get("state") != "done" or not previous.get("review")
+            or request["review"] != previous["review"] or not isinstance(name, str)
+            or any(part in ("", ".", "..") for part in name.split("/"))):
+        raise ValueError
+    kind = "conflicts" if name in previous["conflicts"] else "missing"
+    if name not in previous[kind]:
+        raise ValueError
+    roots = folder_pair()
+    files = [root+"/"+name for root in roots]
+    for path in files:
+        checked_local(path)
+    sides = [listing(root) for root in roots]
+    for side in sides:
+        for existing in side:
+            if existing != name and unicodedata.normalize("NFC", existing).casefold() == unicodedata.normalize("NFC", name).casefold():
+                raise ValueError
+    expected = previous["pending"][name]
+
+    def verify():
+        current = [digest(path) if name in side else None for path, side in zip(files, sides)]
+        if current != expected:
+            raise ValueError
+
+    def duplicate(src, dst, value, *options):
+        checked_local(src)
+        checked_local(dst)
+        rclone("copyto", *options, "--", src, dst)
+        if digest(dst) != value:
+            raise ValueError
+
+    verify()
+    if kind == "missing":
+        if expected.count(None) != 1:
+            raise ValueError
+        dest = expected.index(None)
+        duplicate(files[1-dest], files[dest], expected[1-dest], "--immutable")
+        copies = 1
+    else:
+        # Preserve the Google version under a fresh name on BOTH sides first.
+        if not all(expected) or expected[0] == expected[1]:
+            raise ValueError
+        suffix = Path(name).suffix
+        alt = str(Path(name).with_suffix(""))+" (Google "+uuid.uuid4().hex[:12]+")"+suffix
+        for root in roots:
+            duplicate(files[1], root+"/"+alt, expected[1], "--immutable")
+        verify()
+        backup = roots[1].rsplit("/",1)[0]+"/Versions/"+uuid.uuid4().hex
+        duplicate(files[0], files[1], expected[0], "--ignore-times", "--backup-dir", backup)
+        copies = 3
+    previous[kind].remove(name)
+    del previous["pending"][name]
+    previous["copied"] += copies
+    previous["time"] = int(time.time())
+    save(status, json.dumps(previous))
+
+
+def main(action):
+    if action == "tick" and not enabled.is_file():
+        return
+    for d in (base,runtime):
+        d.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if d.is_symlink() or d.stat().st_uid != os.getuid():
+            raise ValueError
+        d.chmod(0o700)
+    if action == "pause":
+        # Let the current file finish, then prevent any further automatic write.
+        enabled.unlink(missing_ok=True)
+        return
+    with (base/"lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if action == "forget":
+            for file in (enabled, key, config, profile, base/"pair.conf.old", manifest, status):
+                file.unlink(missing_ok=True)
+        elif action == "lock":
+            key.unlink(missing_ok=True)
+        elif action in ("setup", "setup-full", "setup-google", "setup-google-full"):
+            setup("drive" if action.endswith("-full") else "drive.file", action.startswith("setup-google"))
+        elif action == "resolve":
+            resolve()
+        elif action == "unlock":
+            unlock_config()
+        elif action in ("tick", "enable", "once"):
+            if action == "tick" and not enabled.is_file():
+                return
+            if not private(key) or not encrypted(config):
+                if action == "tick":
+                    report("locked")
+                    return
+                raise ValueError
+            if action == "enable":
+                rclone("listremotes")
+                save(enabled, "1\n")
+                return
+            report("running")
+            try:
+                reconcile(action == "tick")
+            except Exception:
+                report("error")
+                raise
+        else:
+            raise ValueError
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1])
+    except BlockingIOError:
+        sys.exit(75)
+    except (Exception, KeyboardInterrupt):
+        if sys.stdin.isatty():
+            print("Operation failed or cancelled. Check the connection and credentials.\n"
+                  "تعذرت العملية أو أُلغيت. تحقق من الاتصال والحسابات.")
+            input("Enter / رجوع ")
+        sys.exit(1)

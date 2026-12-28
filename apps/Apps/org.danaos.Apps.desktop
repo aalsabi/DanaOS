@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Apps
+Name[ar]=التطبيقات
+Comment=Search and open installed applications
+Exec=dana-apps
+Icon=org.danaos.Apps
+Terminal=false
+Categories=Utility;
+Keywords=Apps;Applications;برامج;تطبيقات;
+StartupWMClass=org.danaos.Apps

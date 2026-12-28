@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=DanaOS
+Name[ar]=دانة
+Comment=DanaKit on Wayfire
+Exec=/usr/bin/dana-session
+Type=Application
+DesktopNames=DanaOS

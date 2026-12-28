@@ -1,0 +1,7 @@
+[Unit]
+Description=Check for DanaOS cloud updates during the desktop session
+PartOf=dana-session.target
+[Timer]
+OnActiveSec=1min
+OnUnitInactiveSec=10min
+AccuracySec=5s

@@ -1,0 +1,100 @@
+#!/bin/sh
+# live-build runs this from binary/ after generating both boot menus.
+set -eu
+kernel=$(sed -n 's|^[[:space:]]*linux[[:space:]]*/live/vmlinuz-\([^[:space:]]*\).*|\1|p' boot/grub/grub.cfg | head -1)
+case "$kernel" in ''|*[!a-zA-Z0-9.+~-]*) exit 1 ;; esac
+test -s "live/vmlinuz-$kernel"
+test -s "live/initrd.img-$kernel"
+theme=boot/grub/live-theme
+install -m644 ../config/includes.chroot/usr/share/plymouth/themes/danaos/mark.png "$theme/dana.png"
+# The distribution splash embeds the original kernel version in its pixels.
+# Use a solid background and render the actual version as text instead.
+# Some GRUB builds try to scale a missing bitmap with a color-only theme.
+# Supply a plain 32x32 RGB tile matching the original solid color #142238.
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGMQUbKgKWIYtWDUglELRi0YtWDUglELRi0YtWDUglELhooFAJhluBAgLr1VAAAAAElFTkSuQmCC' | base64 -d >"$theme/sky.png"
+sed -i -e 's/^desktop-image:.*/desktop-image: "sky.png"/' -e 's/icon_heigh =/icon_height =/' \
+       -e 's/#a8a8a8/#9bb4d2/g' -e 's/top = 52%/top = 46%/' \
+       -e 's/height = 48%-80/height = 54%-70/' "$theme/theme.txt"
+cat >>"$theme/theme.txt" <<THEME
+
++ image {
+    file = "dana.png"
+    left = 10%
+    top = 9%
+    width = 72
+    height = 72
+}
++ label {
+    left = 10%
+    top = 9%+88
+    text = "DanaOS 1.0"
+    color = "#ffffff"
+    font = "Unifont Regular 16"
+}
++ label {
+    left = 10%
+    top = 9%+114
+    text = "Live Linux $kernel"
+    color = "#9bb4d2"
+    font = "Unifont Regular 16"
+}
+THEME
+sed -i '/^menu background /d;s/^menu vshift .*/menu vshift 5/' isolinux/stdmenu.cfg
+sed -i "s/^menu title .*/menu title DanaOS 1.0  -  Live Linux $kernel/" isolinux/menu.cfg
+# Arabic startup menus. Reuse the same GRUB configuration under BIOS and UEFI.
+sed -i 's|if loadfont $font|if loadfont /boot/grub/unicode.pf2|' boot/grub/config.cfg
+set -eu
+sed -i -e 's/Live system (amd64 fail-safe mode)/تشغيل دانة في الوضع الآمن/' \
+       -e 's/Live system (amd64)/تجربة دانة أو تثبيتها/' \
+       -e 's/Advanced install options \.\.\./خيارات التثبيت المتقدمة/' \
+       -e 's/Utilities\.\.\./الأدوات/' \
+       -e 's/UEFI Firmware Settings/إعدادات البرنامج الثابت/' \
+       -e 's/Verify integrity of the boot medium/التحقق من سلامة وسيط الإقلاع/' \
+       -e 's/Text installer with dark theme \.\.\./المثبّت النصي الداكن/' \
+       -e 's/Text installer \.\.\./المثبّت النصي/' \
+       -e 's/Expert install/تثبيت للخبراء/' -e 's/Automated install/تثبيت آلي/' \
+       -e 's/Rescue mode/وضع الإنقاذ/' -e 's/Start installer/تشغيل المثبّت النصي/' \
+       -e "s/'Install'/'تثبيت'/" boot/grub/grub.cfg boot/grub/install*.cfg
+sed -i -e 's/DanaOS 1.0/دانة 1.0/g' \
+       -e 's/@KEYMAP_SHORT@/استخدم الأسهم للاختيار ثم اضغط مفتاح الإدخال/' \
+       -e 's/Live Linux /النواة /' boot/grub/live-theme/theme.txt
+sed -i '/insmod efi_gop/i\    if [ "$grub_platform" = efi ]; then' boot/grub/config.cfg
+sed -i '/insmod efi_uga/a\    else\n        insmod vbe\n    fi' boot/grub/config.cfg
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+for package in grub-common grub-pc-bin; do
+    dpkg-deb -x pool/main/g/grub2/"$package"_*_amd64.deb "$tmp"
+done
+pc="$tmp/usr/lib/grub/i386-pc"
+printf '%s\n' 'search --no-floppy --file --set=root /isolinux/dana-grub' 'set prefix=($root)/boot/grub' > "$tmp/find"
+"$tmp/usr/bin/grub-mkimage" -O i386-pc -d "$pc" -p /boot/grub -c "$tmp/find" \
+    -o "$tmp/core" biosdisk part_msdos part_gpt iso9660 search search_fs_file normal \
+    linux configfile echo test font gfxterm gfxmenu png video_bochs video_cirrus vbe all_video play
+cat "$pc/lnxboot.img" "$tmp/core" >isolinux/dana-grub
+# Keep the original text-compatible fallback reachable from the Esc prompt.
+sed -i 's/^default vesamenu.c32/default dana-ar/' isolinux/isolinux.cfg
+cat >>isolinux/isolinux.cfg <<'CFG'
+label dana-ar
+    linux /isolinux/dana-grub
+label legacy
+    com32 vesamenu.c32
+onerror legacy
+CFG
+
+# Distribute Arabic as theme icons so Secure Boot can keep its font policy.
+test -s boot/grub/boot-ar/icons/dana-live.png
+sed -i -e 's|^if loadfont /boot/grub/unicode.pf2 ; then|if [ "$grub_platform" = efi ]; then\n    set gfxmode=800x600\n    set gfxpayload=keep\n    insmod efi_gop\n    insmod efi_uga\nelif loadfont /boot/grub/unicode.pf2 ; then|' boot/grub/config.cfg
+sed -i 's@/boot/grub/live-theme/theme.txt@/boot/grub/boot-ar/theme.txt@g' boot/grub/theme.cfg
+sed -i -e 's/"تجربة دانة أو تثبيتها"/"1" --class dana-live/' \
+       -e 's/"تشغيل دانة في الوضع الآمن"/"2" --class dana-safe/' \
+       -e "s/'تشغيل المثبّت النصي'/'3' --class dana-setup/" \
+       -e "s/'خيارات التثبيت المتقدمة'/'4' --class dana-more/" \
+       -e "s/'الأدوات'/'5' --class dana-tools/" \
+       -e 's/"إعدادات البرنامج الثابت"/"UEFI" --class dana-firmware/' \
+       -e 's/"التحقق من سلامة وسيط الإقلاع"/"SHA" --class dana-verify/' \
+       -e "s/'المثبّت النصي الداكن'/'2' --class dana-dark/" \
+       -e "s/'المثبّت النصي'/'1' --class dana-text/" \
+       -e "s/'تثبيت للخبراء'/'2' --class dana-expert/" \
+       -e "s/'تثبيت آلي'/'3' --class dana-auto/" \
+       -e "s/'وضع الإنقاذ'/'4' --class dana-rescue/" \
+       -e "s/'تثبيت'/'1' --class dana-install/" boot/grub/grub.cfg boot/grub/install*.cfg

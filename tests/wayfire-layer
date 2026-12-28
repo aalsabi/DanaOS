@@ -1,0 +1,68 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1
+export WLR_RENDER_DRM_DEVICE=${WLR_RENDER_DRM_DEVICE:-/dev/dri/renderD128}
+case ${1:-project} in
+  project)
+    plugin="${DANA_TEST_MODULE_DIR:-$PWD/build/release}/libdana-session.so"
+    test -f "$plugin" || { echo "Build the project Wayfire plugin first" >&2; exit 1; }
+    export WAYFIRE_PLUGIN_PATH="$(dirname "$plugin")"
+    ;;
+  installed) unset WAYFIRE_PLUGIN_PATH ;;
+  *) exit 2 ;;
+esac
+mkdir -p .work
+XDG_RUNTIME_DIR=$(mktemp -d "$PWD/.work/layer.XXXXXX")
+export XDG_RUNTIME_DIR
+export HOME="$XDG_RUNTIME_DIR/home" XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config" XDG_DATA_HOME="$XDG_RUNTIME_DIR/data" XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache" XDG_STATE_HOME="$XDG_RUNTIME_DIR/state"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME/danaos"
+cat >"$XDG_RUNTIME_DIR/test.ini" <<INI
+[core]
+plugins = autostart place blur dana-session
+xwayland = false
+[autostart]
+autostart_wf_shell = false
+[output:HEADLESS-1]
+mode = 1280x900@60000
+INI
+sed -n '/^\[blur\]/,/^toggle =/p' session/wayfire.ini >>"$XDG_RUNTIME_DIR/test.ini"
+wayfire -c "$XDG_RUNTIME_DIR/test.ini" >"$XDG_RUNTIME_DIR/log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for n in {1..40};do test -S "$XDG_RUNTIME_DIR/wayland-1" && break; sleep .1;done
+export WAYLAND_DISPLAY=wayland-1
+if ! test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY";then tail -10 "$XDG_RUNTIME_DIR/log";exit 1;fi
+export QT_QPA_PLATFORM=wayland
+test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+kill -0 "$server"
+echo "Test results in $XDG_RUNTIME_DIR"
+if [[ ${1:-project} == installed ]]; then
+    result=0
+    WAYLAND_DEBUG=client timeout 5 apps/Apps/dana-apps --probe >"$XDG_RUNTIME_DIR/probe" 2>&1 || result=$?
+    [[ $result == 78 ]]
+    grep -q 'does not advertise zwlr_layer_shell_v1' "$XDG_RUNTIME_DIR/probe"
+    if grep -qE '\.get_toplevel\(|\.get_layer_surface\(' "$XDG_RUNTIME_DIR/probe"; then exit 1; fi
+    echo "PASS: restricted session rejected without any fallback surface"
+    exit 0
+fi
+grep -Fq "$plugin" "/proc/$server/maps"
+# The socket above belongs exclusively to this temporary headless compositor.
+wtype -s 2400 -k Escape &
+keypid=$!
+trap 'kill "$keypid" "$server" 2>/dev/null || true' EXIT
+sleep .2
+trace="$XDG_RUNTIME_DIR/probe"
+WAYLAND_DEBUG=client timeout 5 apps/Apps/dana-apps --probe >"$trace" 2>&1
+grep -E 'get_layer_surface.*"dana-apps"|wl_keyboard.*enter|Keyboard=1' "$trace"
+grep -q 'get_layer_surface.*"dana-apps"' "$trace"
+grep -q 'zwlr_layer_surface_v1.*ack_configure' "$trace"
+grep -q 'wl_keyboard.*enter' "$trace"
+grep -q 'Keyboard=1' "$trace"
+if grep -qE '\.get_toplevel\(|Failed to initialize layer-shell' "$trace"; then exit 1; fi
+WAYLAND_DEBUG=client timeout 5 apps/Apps/dana-apps >"$XDG_RUNTIME_DIR/escape" 2>&1
+wait "$keypid"
+grep -q 'wl_keyboard.*key(' "$XDG_RUNTIME_DIR/escape"
+grep -q 'zwlr_layer_surface_v1.*destroy' "$XDG_RUNTIME_DIR/escape"
+echo "PASS: native layer-shell, keyboard focus and Escape"

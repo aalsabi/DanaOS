@@ -1,0 +1,17 @@
+#!/bin/bash
+# Build only. Never install, enroll a key or load a module on the build machine.
+set -euo pipefail
+base=$(realpath "$(dirname "$0")/..")
+headers=${1:?Expected the configured amd64 kernel build directory}
+release=$(cat "$headers/include/config/kernel.release")
+[[ $release =~ ^[a-zA-Z0-9.+_-]+-amd64$ ]]
+mkdir -p "$base/.work"
+tmp=$(mktemp -d "$base/.work/rtc.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+cp "$base"/session/rtc/{Makefile,dana_rtc.c} "$tmp/"
+make -C "$headers" M="$tmp" modules
+strip --strip-debug "$tmp/dana_rtc.ko"
+dest="$base/artifacts/rtc/$release"
+mkdir -p "$dest"
+install -m644 "$tmp/dana_rtc.ko" "$dest/"
+(cd "$dest";sha256sum dana_rtc.ko >SHA256SUMS)

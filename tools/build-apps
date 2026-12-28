@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+tools/prepare-sdk --check
+sdk=recovery/packages
+target=apps/Apps/dana-apps
+tmp=$(mktemp "$target.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+"${CXX:-c++}" -std=c++20 -O2 -Wall -Wextra -I"$sdk/libdanakit-dev/usr/include" \
+ apps/Apps/main.cpp kit/backend/qt/launcherart.cpp "$sdk/libdanakit1/usr/lib/x86_64-linux-gnu/libDanaKit.so.1.0.0" \
+ $(pkg-config --cflags --libs gio-unix-2.0 wayland-client Qt6Gui) -o "$tmp"
+chmod 755 "$tmp"
+mv "$tmp" "$target"

@@ -1,0 +1,27 @@
+set -euo pipefail
+cd /tmp/plus-lab
+test "$(hostname)" = dana-lab
+test "$(systemd-detect-virt)" = kvm
+test "$(id -un)" = lab
+test "$(ls /sys/class/net)" = lo
+test -O . && test ! -L /tmp/plus-lab || exit 1
+source vm-env
+export LD_LIBRARY_PATH="$PWD"
+mkdir -p /tmp/plus-media
+test -z "$(ls /tmp/plus-media)"
+python3 - <<'PY'
+import wave,struct,math
+with wave.open('tone.wav','wb') as f:
+    f.setparams((2,2,48000,480000,'NONE','NONE'))
+    f.writeframes(b''.join(struct.pack('<h',int(9000*math.sin(2*math.pi*997*i/48000)))*2 for i in range(48000))*10)
+PY
+pw-loopback -n dana-test-input -c 2 --capture-props='media.class=Audio/Sink node.name=dana_test_sink node.description=TestOutput audio.position=[FL,FR]' --playback-props='media.class=Audio/Source node.name=dana_lab_mic node.description=TestInput audio.position=[FL,FR]' >loop.log 2>&1 &
+loop=$!
+trap 'kill "$loop" 2>/dev/null || :; if [ -n "${play:-}" ];then kill "$play" 2>/dev/null|| :; fi' EXIT
+sleep 1
+pw-dump |python3 -c 'import sys,json;print([(p.get("node.name"),p.get("media.class")) for r in json.load(sys.stdin) if (p:=r.get("info",{}).get("props",{})).get("node.name","").startswith("dana")])'
+pw-play --target=dana_test_sink tone.wav >play.log 2>&1 &
+play=$!
+sleep .5
+timeout 35 ./dana-vm-operations plus audio || { echo "Audio trial status $?";exit 1; }
+python3 verify.py

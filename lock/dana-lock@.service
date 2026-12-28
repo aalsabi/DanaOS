@@ -1,0 +1,14 @@
+[Unit]
+Description=DanaOS screen lock for session %i
+PartOf=dana-session.target
+StartLimitIntervalSec=45
+StartLimitBurst=4
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/libexec/danaos/dana-lock-monitor %i
+TimeoutStartSec=8
+Restart=on-failure
+RestartSec=500ms
+Slice=session.slice

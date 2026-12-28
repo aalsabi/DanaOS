@@ -1,0 +1,22 @@
+Types: deb
+URIs: https://raw.githubusercontent.com/aalsabi/DanaOS/dana-updates
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/danaos-archive-keyring.gpg
+BEFORE 9 1.0.0~rebuild1
+@refresh
+@download
+@apply
+@restart
+AFTER 9 1.0.0~rebuild11
+raw.githubusercontent.com_aalsabi_DanaOS_dana-updates_dists_stable_InRelease
+raw.githubusercontent.com_aalsabi_DanaOS_dana-updates_dists_stable_main_binary-amd64_Packages
+VERIFIED_GITHUB_UPGRADE
+@apply
+@restart
+RESTORED 9 1.0.0~rebuild1
+@refresh
+@current
+SCHEDULED 9 1.0.0~rebuild1
+ROLLBACK_AND_HOLD_OK

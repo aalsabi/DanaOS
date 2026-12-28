@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DanaNotes
+Name[ar]=ملاحظات دانة
+Exec=dana-notes %F
+Icon=app:notes
+MimeType=text/plain;text/markdown;application/json;text/x-c++src;text/x-python;application/x-shellscript;
+Categories=Office;TextEditor;
+Keywords=text;editor;write;نص;محرر;

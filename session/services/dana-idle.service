@@ -1,0 +1,9 @@
+[Unit]
+Description=DanaOS automatic screen lock
+PartOf=dana-session.target
+
+[Service]
+ExecStart=/usr/libexec/danaos/dana-idle
+Restart=always
+RestartSec=1
+Slice=session.slice

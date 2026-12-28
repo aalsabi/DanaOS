@@ -1,0 +1,28 @@
+#!/bin/bash
+# Stage a previously signed public archive. No signing keys belong in an image.
+set -euo pipefail
+base=$(cd "$(dirname "$0")/.." && pwd)
+src=$base/artifacts/repository
+dst=${1:?provide an empty live-build overlay}
+test -d "$dst" && test ! -L "$dst"
+test -f "$src/dists/stable/InRelease"
+test -z "$(find "$src" ! -type d ! -type f -print -quit)"
+test "$(cat "$src/FINGERPRINT")" = "$(cat "$base/session/archive.fingerprint")"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+export GNUPGHOME=$tmp
+key="$src/danaos-archive-keyring.gpg"
+test "$(gpg --batch --show-keys --with-colons "$key"|awk -F: '$1=="fpr"{print $10}')" = "$(cat "$base/session/archive.fingerprint")"
+gpg --batch --no-default-keyring --keyring "$key" --no-auto-check-trustdb --no-auto-key-retrieve --lock-never --verify "$src/dists/stable/InRelease"
+(cd "$src";sha256sum --quiet -c SHA256SUMS)
+install -Dm644 "$key" "$dst/usr/share/keyrings/danaos-archive-keyring.gpg"
+install -Dm644 "$base/session/danaos.sources" "$dst/etc/apt/sources.list.d/danaos.sources"
+if [[ -n ${DANA_ARCHIVE_URI:-} ]]; then
+  [[ "$DANA_ARCHIVE_URI" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/?$ ]] || exit 2
+  sed -i "s|^URIs: .*|URIs: $DANA_ARCHIVE_URI|" "$dst/etc/apt/sources.list.d/danaos.sources"
+fi
+install -Dm644 "$base/session/danaos.pref" "$dst/etc/apt/preferences.d/danaos.pref"
+mkdir -p "$dst/usr/share/danaos/updates.d"
+ln -s /etc/apt/sources.list.d/danaos.sources "$dst/usr/share/danaos/updates.d/danaos.sources"
+mkdir -p "$dst/usr/share/danaos/repository"
+cp -a "$src"/{dists,pool} "$dst/usr/share/danaos/repository/"

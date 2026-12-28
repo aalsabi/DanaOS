@@ -1,0 +1,417 @@
+#!/usr/bin/python3
+"""AppMenu registrar and bounded import of external menus. Activation is private to dana-shell."""
+import json
+import os
+import re
+import sys
+import time
+
+import dana_waymenu as way
+import dbus
+import dbus.service
+import dbus.mainloop.glib
+from gi.repository import GLib
+
+REG = "com.canonical.AppMenu.Registrar"
+PATH = "/com/canonical/AppMenu/Registrar"
+DM = "com.canonical.dbusmenu"
+GM = "org.gtk.Menus"
+GA = "org.gtk.Actions"
+LIMIT = way.MAX_ITEMS
+BUDGET = 1.1
+VALID = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)+")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,95}")
+ERRORS = (dbus.DBusException, KeyError, TypeError, ValueError, IndexError, OverflowError, RuntimeError)
+
+
+def clean(value, trim=True):
+    s = re.sub(r'[\x00-\x1f\x7f\ud800-\udfff\u202a-\u202e\u2066-\u2069]', '', str(value))[:100]
+    return re.sub(r'_(.)', r'\1', s).strip() if trim else s
+
+
+def still_focused():
+    if not focus.get('strict'):
+        return True
+    for _ in range(8):
+        raw = bus.call_blocking('org.danaos.Compat', '/Compat', 'org.danaos.Compat',
+                                'Snapshot', '', (), timeout=.2)
+        state = json.loads(raw)
+        if state.get('inhibited', True):
+            return False
+        for w in state.get('windows', []):
+            if w.get('active'):
+                return (w.get('id') == focus['id'] and w.get('app') == focus['app']
+                        and w.get('xid', 0) == focus.get('xid', 0)
+                        and w.get('menuPid', w.get('pid')) == focus['pid'])
+        # The keyboard grab has just been released. Wait for the compositor
+        # to restore the focus, without ever accepting a different client.
+        time.sleep(.025)
+    return False
+
+
+def pid(name):
+    return int(bus.call_blocking("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", (name,), timeout=.25)) if name.startswith(':') else 0
+
+
+def unlocked():
+    try:
+        raw = bus.call_blocking('org.danaos.Compat', '/Compat', 'org.danaos.Compat',
+                                'Snapshot', '', (), timeout=.18)
+        state = json.loads(raw)
+        return isinstance(state, dict) and state.get('inhibited') is False
+    except ERRORS:
+        return False
+
+
+class Registrar(dbus.service.Object):
+    def __init__(self):
+        super().__init__(bus, PATH)
+        self.entries = {}
+
+    @dbus.service.signal(REG, signature='uso')
+    def WindowRegistered(self, window, service, path):
+        pass
+
+    @dbus.service.signal(REG, signature='u')
+    def WindowUnregistered(self, window):
+        pass
+
+    @dbus.service.method(REG, in_signature='uo', out_signature='', sender_keyword='sender')
+    def RegisterWindow(self, window, path, sender=None):
+        if not window or len(str(path)) > 240 or not sender or len(self.entries) >= 512:
+            return
+        self.entries[sender, window] = (path, pid(sender))
+        if unlocked():
+            self.WindowRegistered(window, sender, path)
+        refresh()
+
+    @dbus.service.method(REG, in_signature='u', out_signature='', sender_keyword='sender')
+    def UnregisterWindow(self, window, sender=None):
+        if (sender, window) in self.entries:
+            del self.entries[sender, window]
+            if unlocked():
+                self.WindowUnregistered(window)
+            refresh()
+
+    @dbus.service.method(REG, in_signature='u', out_signature='so')
+    def GetMenuForWindow(self, window):
+        if not unlocked():
+            return '', '/'
+        matches = [(o, p) for (o, w), (p, _) in self.entries.items() if w == window]
+        return matches[0] if len(matches) == 1 else ('', '/')
+
+    @dbus.service.method(REG, in_signature='', out_signature='a(uso)')
+    def GetMenus(self):
+        if not unlocked():
+            return []
+        return [(w, owner, path) for (owner, w), (path, _) in self.entries.items()]
+
+    def gone(self, name, previous, owner):
+        if previous and name.startswith(':') and not owner:
+            for unique, w in list(self.entries):
+                if unique == name:
+                    self.UnregisterWindow(w, sender=name)
+        if name and name in (focus.get('app'), current.owner if current else ''):
+            refresh()
+
+
+class Import:
+    def __init__(self):
+        self.deadline = time.monotonic() + BUDGET
+        self.owner = self.path = self.kind = ''
+        self.actions = {}
+        self.groups = {}
+        self.count = 0
+        self.answer = []
+        self.gactions = {}
+
+    def call(self, interface, method, sig='', args=(), path=None):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise ValueError("menu deadline")
+        return bus.call_blocking(self.owner, path or self.path, interface, method, sig, args,
+                                 timeout=min(.38, left))
+
+    def add(self, row, command):
+        if row.get('enabled') and command:
+            token = json.dumps([self.owner, self.path, command], ensure_ascii=False)
+            self.actions[token] = command
+            row['token'] = token
+        return row
+
+    def dbrow(self, node, depth, parent_enabled=True):
+        key, properties, children = node
+        if not properties.get("visible", True) or depth > 5 or self.count >= LIMIT:
+            return None
+        self.count += 1
+        if properties.get('type') == 'separator':
+            return dict(separator=True)
+        label = clean(properties.get('label', ''))
+        if not label:
+            return None
+        row = dict(label=label, enabled=parent_enabled and bool(properties.get('enabled', True)))
+        if properties.get('toggle-type') in ('checkmark', 'radio'):
+            row['checked'] = int(properties.get('toggle-state', 0)) == 1
+        keys = properties.get("shortcut")
+        if keys and isinstance(keys[0], (list, tuple)):
+            row['shortcut'] = '+'.join(clean(k, False).replace('Control', 'Ctrl') for k in keys[0][:6])
+        if children or properties.get('children-display') == 'submenu':
+            row['children'] = [item for c in children[:LIMIT] if (item := self.dbrow(c, depth+1, row['enabled']))]
+            row['enabled'] &= bool(row['children'])
+            return row
+        return self.add(row, ('dm', int(key), label))
+
+    def layout(self):
+        props = ['type', 'visible', 'label', 'enabled', 'toggle-type', 'toggle-state',
+                 'shortcut', 'children-display']
+        _, tree = self.call(DM, 'GetLayout', 'iias', (0, 6, props))
+        # Some Electron exporters create children on demand. They can return
+        # false from AboutToShow even though a subsequent layout has changed.
+        attempted = set()
+        for _ in range(4):
+            remaining = 18 - len(attempted)
+            if remaining <= 0:
+                break
+            lazy = []
+            queue = [tree]
+            for node in queue:
+                key, attrs, children = node
+                if not attrs.get('visible', True) or not attrs.get('enabled', True):
+                    continue
+                if not children and attrs.get('children-display') == 'submenu' and key not in attempted:
+                    lazy.append(key)
+                queue.extend(children[:max(0, LIMIT - len(queue))])
+            if not lazy or time.monotonic() > self.deadline - .48:
+                break
+            for key in lazy[:remaining]:
+                attempted.add(key)
+                try:
+                    self.call(DM, 'AboutToShow', 'i', (key,))
+                except ERRORS:
+                    pass
+                if time.monotonic() > self.deadline - .48:
+                    break
+            if time.monotonic() < self.deadline:
+                _, tree = self.call(DM, 'GetLayout', 'iias', (0, 6, props))
+        self.kind = 'dbusmenu'
+        self.answer = [row for n in tree[2][:LIMIT] if (row := self.dbrow(n, 0))]
+
+    def submenu(self, address, depth):
+        if depth > 5 or self.count >= LIMIT:
+            return []
+        group, index = address
+        if group not in self.groups:
+            if len(self.groups) >= 28:
+                return []
+            result = self.call(GM, 'Start', 'au', ([group],))
+            self.groups[group] = {i: items for g, i, items in result if g == group}
+        rows = []
+        for attrs in self.groups[group].get(index, [])[:LIMIT]:
+            if self.count >= LIMIT:
+                break
+            self.count += 1
+            if ':section' in attrs:
+                children = self.submenu(attrs[':section'], depth+1)
+                if rows and children:
+                    rows.append(dict(separator=True))
+                rows.extend(children)
+                continue
+            label = clean(attrs.get('label', ''))
+            if not label:
+                continue
+            if ':submenu' in attrs:
+                children = self.submenu(attrs[':submenu'], depth+1)
+                rows.append(dict(label=label, enabled=bool(children), children=children))
+                continue
+            name = str(attrs.get('action', ''))
+            key = name.removeprefix("app.")
+            enabled, parameter, state = self.gactions.get(key, (False, 'invalid', []))
+            allowed = (name.startswith('app.') and NAME.fullmatch(key) and not parameter
+                       and 'target' not in attrs and (not state or isinstance(state[0], dbus.Boolean)))
+            row = dict(label=label, enabled=bool(enabled and allowed))
+            if state and isinstance(state[0], dbus.Boolean):
+                row['checked'] = bool(state[0])
+            rows.append(self.add(row, ('gio', key, label)))
+        return rows
+
+    def end(self):
+        if self.groups:
+            try:
+                bus.call_async(self.owner, self.path, GM, 'End', 'au', (list(self.groups),),
+                               None, None, timeout=.3)
+            except ERRORS:
+                pass
+            self.groups.clear()
+
+    def local_menu(self, peer):
+        self.owner = 'way-' + str(peer.serial)
+        self.path = str(peer.revision)
+        self.kind = 'waymenu'
+
+        def copy(rows):
+            result = []
+            for original in rows:
+                row = original.copy()
+                if 'children' in row:
+                    row['children'] = copy(row['children'])
+                elif 'id' in row:
+                    self.add(row, ('way', row.pop('id'), row['label']))
+                result.append(row)
+            return result
+        self.answer = copy(peer.items)
+
+    def matches(self, owner, wanted):
+        process = pid(owner)
+        return process == wanted or (not focus.get('xid') and way.same_instance(wanted, process))
+
+    def read(self):
+        wanted = focus.get('pid', 0)
+        if wanted <= 0 or not focus.get('id'):
+            return
+        xid = focus.get("xid", 0)
+        if not xid and (peer := server.peers.get(wanted)) and peer.items:
+            self.local_menu(peer)
+            return
+        hits = [(o, path) for (o, win), (path, p) in registrar.entries.items()
+                if p == wanted and (not xid or xid == win)]
+        if len(hits) == 1 and pid(hits[0][0]) == wanted:
+            self.owner, self.path = hits[0]
+            self.layout()
+            return
+        if xid or len(hits) > 1:
+            return
+        app = focus.get('app', '')
+        if VALID.fullmatch(app):
+            try:
+                self.owner = bus.get_name_owner(app)
+                if self.matches(self.owner, wanted):
+                    base = '/' + app.replace('.', '/').replace('-', '_')
+                    self.path = base + '/menus/menubar'
+                    self.gactions = self.call(GA, 'DescribeAll', path=base)
+                    self.answer = self.submenu((0, 0), 0)
+                    if self.answer:
+                        self.kind = 'gmenu'
+                        return
+            except ERRORS:
+                pass
+            self.end()
+        # Qt on Wayland may export a menu on its unique D-Bus name without an XID.
+        # Multiple candidate menu bars cannot be attributed to a single window.
+        if focus.get('siblings', 1) != 1:
+            return
+        candidates = []
+        for owner in bus.list_names()[:320]:
+            if time.monotonic() >= self.deadline:
+                return
+            if not owner.startswith(':'):
+                continue
+            try:
+                if not self.matches(owner, wanted):
+                    continue
+                self.owner = owner
+                xml = self.call('org.freedesktop.DBus.Introspectable', 'Introspect', path='/MenuBar')
+                candidates.extend((owner, path) for path in way.menu_paths(xml))
+            except ERRORS:
+                continue
+        if len(candidates) == 1:
+            self.owner, self.path = candidates[0]
+            self.layout()
+
+    def invoke(self, token):
+        if token not in self.actions or not unlocked():
+            return
+        if self.kind != 'waymenu' and not self.matches(self.owner, focus.get('pid')):
+            return
+        action = self.actions[token]
+        fresh = Import()
+        try:
+            fresh.read()
+            if (fresh.owner, fresh.path, fresh.kind, fresh.actions.get(token)) != (
+                    self.owner, self.path, self.kind, action):
+                return
+            typ, key, _ = action
+            if not still_focused():
+                return
+            if typ == 'way':
+                peer = server.peers.get(focus['pid'])
+                if peer and peer.accepted == peer.revision:
+                    peer.send(revision=peer.revision, invoke=key)
+            elif typ == 'dm':
+                fresh.call(DM, 'Event', 'isvu', (key, 'clicked', dbus.Int32(0), 0))
+            else:
+                fresh.call(GA, 'Activate', 'sava{sv}', (key, [], {}), self.path.rsplit('/menus/',1)[0])
+        finally:
+            fresh.end()
+
+
+def reload_menu():
+    global current, pending
+    pending = 0
+    if current:
+        current.end()
+    current = Import()
+    try:
+        current.read()
+    except ERRORS:
+        current.answer = []
+    row = dict(epoch=focus.get('epoch', 0), kind=current.kind if current.answer else 'none',
+               items=current.answer)
+    print(json.dumps(row, ensure_ascii=False, separators=(',', ':')), flush=True)
+    if current.kind == 'waymenu' and current.answer:
+        peer = server.peers.get(focus['pid'])
+        if peer and peer.accepted != peer.revision and peer.send(accepted=peer.revision):
+            peer.accepted = peer.revision
+    return False
+
+
+def refresh():
+    global pending
+    if not pending and focus.get('pid'):
+        pending = GLib.timeout_add(90, reload_menu)
+
+
+def changed(*args, sender=None, path=None):
+    if current and sender == current.owner and path in (current.path, current.path.split('/menus/')[0]):
+        refresh()
+
+
+def receive(channel, condition):
+    global focus, pending
+    chunk = os.read(0, 8192)
+    if not chunk:
+        loop.quit()
+        return False
+    buffer.extend(chunk)
+    while b'\n' in buffer:
+        raw, _, rest = buffer.partition(b'\n')
+        buffer[:] = rest
+        try:
+            data = json.loads(raw)
+            if 'invoke' in data:
+                if current and data['epoch'] == focus.get('epoch'):
+                    current.invoke(data['invoke'])
+            elif 'epoch' in data:
+                focus = data
+                if pending:
+                    GLib.source_remove(pending)
+                reload_menu()
+        except ERRORS:
+            continue
+    return True
+
+
+if __name__ == '__main__':
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+    loop = GLib.MainLoop()
+    focus, current, pending, buffer = {}, None, 0, bytearray()
+    server = way.Server(clean, lambda p: refresh() if p == focus.get('pid') else None)
+    registrar = Registrar()
+    bus.request_name(REG, dbus.bus.NAME_FLAG_DO_NOT_QUEUE)
+    bus.add_signal_receiver(registrar.gone, 'NameOwnerChanged', 'org.freedesktop.DBus',
+                            bus_name='org.freedesktop.DBus')
+    for iface, member in [(DM, 'LayoutUpdated'), (DM, 'ItemsPropertiesUpdated'),
+                          (GM, 'Changed'), (GA, 'Changed')]:
+        bus.add_signal_receiver(changed, member, iface, sender_keyword='sender', path_keyword='path')
+    GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, receive)
+    loop.run()

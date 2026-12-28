@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Recover only three pinned launcher runtime dependencies. No installation or root needed."""
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = 'https://raw.githubusercontent.com/aalsabi/DanaOS/5e07f9386a70d3d6015e10a6cedeab13d8e4c170/pool/main/'
+PACKAGES = {
+    'dana-apps': '6702cfc2df3a48978ce63a1b46d7d00a83fae1eb4d62acd9c02381c097a5d8b3',
+    'dana-session': '79958aac9897d55da871ded4da665dca85ea58930e816dae2907c38cb6f2a2a1',
+}
+LIB = Path('libdanakit1/usr/lib/x86_64-linux-gnu/libDanaKit.so.1.0.0')
+SESSION = Path('dana-session/usr/libexec/danaos')
+FILES = {
+    'libDanaKit.so.1': (LIB, 'e6874aedb98b21864cf98c178d8d3944d2d0db2772971460f2a1e08c1ec2f7ce'),
+    'dana-agent': (SESSION/'dana-agent', '1ab8ab7c04f8b00fd7df0e4346a0447c8e55db2f34892cd6967db2516533b5e9'),
+    'dana-share': (SESSION/'dana-share', '58f38a5a5d720fe15ef4dff79e41d1a0fdc5e1eb7ae10853a0113f763475a09e'),
+}
+OUT = ROOT/'recovery/packages'
+LINK = OUT/LIB.parent/'libDanaKit.so.1'
+
+def matches(path, digest):
+    return path.is_file() and not path.is_symlink() and sha256(path.read_bytes()).hexdigest() == digest
+
+def ready():
+    return (LINK.is_symlink() and os.readlink(LINK) == LIB.name and
+            all(matches(OUT/path, digest) for path, digest in FILES.values()))
+
+def prepare(tmp, local):
+    for name, digest in PACKAGES.items():
+        filename = name + '_1.0.0~rebuild11_amd64.deb'
+        deb = tmp/filename
+        if local:
+            shutil.copyfile(local/filename, deb)
+        else:
+            with urlopen(BASE+filename, timeout=45) as response:
+                deb.write_bytes(response.read(2_000_000))
+        if not matches(deb, digest):
+            raise SystemExit('Archive checksum mismatch for '+filename)
+        subprocess.run(['dpkg-deb', '--extract', deb, tmp/'root'], check=True)
+    files = tmp/'root/usr/lib/dana-apps'
+    for name, (path, digest) in FILES.items():
+        if not matches(files/name, digest):
+            raise SystemExit('Runtime checksum mismatch for '+name)
+        target = OUT/path
+        if target.is_symlink() or not target.resolve().is_relative_to(OUT.resolve()):
+            raise SystemExit('Unexpected path '+str(target))
+        if target.exists() and not matches(target, digest):
+            raise SystemExit('Refusing to replace a different local file at '+str(target))
+    if os.path.lexists(LINK) and not (LINK.is_symlink() and os.readlink(LINK)==LIB.name):
+        raise SystemExit('Unexpected library link')
+    for name, (path, _) in FILES.items():
+        target = OUT/path
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(files/name, target)
+    if not LINK.is_symlink():
+        LINK.symlink_to(LIB.name)
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--from-dir', type=Path, help='Use a local pool/main directory instead of GitHub')
+    parser.add_argument('--check', action='store_true', help='Only verify, without downloads')
+    args = parser.parse_args()
+    if not ready() and not args.check:
+        with tempfile.TemporaryDirectory() as d:
+            prepare(Path(d), args.from_dir)
+    if not ready():
+        raise SystemExit('Missing or invalid launcher runtime. Run tools/prepare-sdk first.')
+    print('Verified launcher runtime and session helpers')

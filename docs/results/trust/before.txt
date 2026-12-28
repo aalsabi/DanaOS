@@ -1,0 +1,16 @@
+7.3.8+deb13-amd64
+none [integrity] confidentiality
+Y
+[s2idle]
+SecureBoot enabled
+79ec42043d535ec3fb2b7f19301e9eba2c69cb9e5ed50fc3318b0315e2fd561f  /usr/lib/danaos/rtc/7.3.8+deb13-amd64/dana_rtc.der
+DanaOS QEMU RTC development
+!lightwake
+Dec 28 00:05:23 localhost.localdomain kernel: integrity: Loading X.509 certificate: UEFI:db
+Dec 28 00:05:23 localhost.localdomain kernel: integrity: Loaded X.509 cert 'Microsoft Windows Production PCA 2011: a92902398e16c49778cd90f99e4f9ae17c55af53'
+Dec 28 00:05:23 localhost.localdomain kernel: integrity: Loading X.509 certificate: UEFI:db
+Dec 28 00:05:23 localhost.localdomain kernel: integrity: Loaded X.509 cert 'Microsoft Corporation UEFI CA 2011: 13adbf4309bd82709c8cd54f316ed522988a1bd4'
+Dec 28 00:05:23 localhost.localdomain kernel: integrity: Loading X.509 certificate: UEFI:MokListRT (MOKvar table)
+Dec 28 00:05:23 localhost.localdomain kernel: integrity: Loaded X.509 cert 'Debian Secure Boot CA: 6ccece7e4c6c0d1f6149f3dd27dfcc5cbb419ea1'
+Dec 28 00:05:23 localhost.localdomain kernel: Lockdown: swapper/0: hibernation is restricted; see man kernel_lockdown.7
+Dec 28 00:05:48 dana-lab kernel: Loading of module with unavailable key is rejected

@@ -1,0 +1,13 @@
+none [integrity] confidentiality
+[s2idle]
+SecureBoot enabled
+NextElapseUSecRealtime=Mon 2026-12-28 00:09:19 UTC
+WakeSystem=yes
+[   68.171839] PM: suspend entry (s2idle)
+[  128.059905] PM: Triggering wakeup from IRQ 8
+[  128.697000] PM: suspend exit
+ActiveState=inactive
+Dec 28 00:07:42 dana-lab kernel: dana_rtc: loading out-of-tree module taints kernel.
+VERIFIED_RTC_LOCKED
+iris-trust-sleep
+iris-trust-sleep.ppm 1280x800 background=1024000/1024000 black=0

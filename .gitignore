@@ -1,0 +1,12 @@
+build/
+artifacts/
+.work/
+*.user
+*.iso
+*.deb
+*.swp
+__pycache__/
+/apps/Apps/dana-apps
+/recovery/packages/libdanakit1/usr/lib/x86_64-linux-gnu/libDanaKit.so.*
+/recovery/packages/dana-session/usr/libexec/danaos/dana-share
+/recovery/packages/dana-session/usr/libexec/danaos/dana-agent

@@ -1,0 +1,13 @@
+# Q35 only. A conventional PCI slot cannot expose No_Soft_Reset to Linux.
+# Losing the GPU resources underneath the compositor breaks resumed scanouts.
+dana_gpu() {
+    local device=$1 id=$2 port=$3 slot=$4 properties=$5 cap extra=''
+    cap=$(qemu-system-x86_64 -device "$device,help" 2>&1) || return 1
+    if [[ $cap == *x-pcie-pm-no-soft-reset* ]]; then
+        extra=',x-pcie-pm-no-soft-reset=on'
+    else
+        echo "QEMU lacks VirtIO PCI power retention. Resuming this graphics device may fail." >&2
+    fi
+    display_args+=(-device "pcie-root-port,id=$port,slot=$slot,chassis=$slot"
+                   -device "$device,$properties,id=$id,bus=$port$extra")
+}

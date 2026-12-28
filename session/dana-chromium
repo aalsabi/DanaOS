@@ -1,0 +1,107 @@
+#!/usr/bin/python3
+"""Set Chromium's missing frame preference on an idle DanaOS user profile."""
+from contextlib import ExitStack, suppress
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+
+LIMIT = 8 * 1024 * 1024
+DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def lookup(parent, name):
+    try:
+        return os.stat(name, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+
+
+def version(item):
+    if item:
+        return item.st_ino, item.st_ctime_ns, item.st_size
+
+
+def unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate preference')
+    return result
+
+
+def configure(root, profile):
+    name = 'Preferences'
+    before = lookup(profile, name)
+    data = {}
+    if before:
+        if not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid() or before.st_nlink != 1 or before.st_size > LIMIT:
+            return
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=profile)
+        with os.fdopen(fd, 'rb') as f:
+            if version(os.fstat(fd)) != version(before):
+                return
+            content = f.read(LIMIT + 1)
+            if len(content) != before.st_size:
+                return
+            data = json.loads(content.decode('utf-8'), object_pairs_hook=unique)
+    if not isinstance(data, dict):
+        return
+    browser = data.setdefault('browser', {})
+    if not isinstance(browser, dict) or 'custom_chrome_frame' in browser:
+        return
+    browser['custom_chrome_frame'] = False
+    output = json.dumps(data, allow_nan=False, separators=(',', ':')).encode()
+    temp = '.dana-frame-' + secrets.token_hex(8)
+    fd = os.open(temp, os.O_CREAT | os.O_WRONLY | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=profile)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(output)
+            f.flush()
+            os.fsync(f.fileno())
+        if lookup(root, 'SingletonLock') or version(lookup(profile, name)) != version(before):
+            return
+        if before:
+            os.replace(temp, name, src_dir_fd=profile, dst_dir_fd=profile)
+        else:
+            os.link(temp, name, src_dir_fd=profile, dst_dir_fd=profile)
+        os.fsync(profile)
+    finally:
+        with suppress(FileNotFoundError):
+            os.unlink(temp, dir_fd=profile)
+
+
+def main():
+    if os.getenv('XDG_CURRENT_DESKTOP') != 'DanaOS' or os.getenv('XDG_SESSION_TYPE') != 'wayland':
+        return
+    home = Path.home()
+    config = Path(os.getenv('XDG_CONFIG_HOME') or home / '.config')
+    if not config.is_relative_to(home) or '..' in config.parts:
+        return
+    with ExitStack() as stack:
+        def folder(parent, component):
+            with suppress(FileExistsError):
+                os.mkdir(component, 0o700, dir_fd=parent)
+            fd = os.open(component, DIRECTORY, dir_fd=parent)
+            stack.callback(os.close, fd)
+            if os.fstat(fd).st_uid != os.getuid():
+                raise PermissionError()
+            return fd
+        root = os.open(home, DIRECTORY)
+        stack.callback(os.close, root)
+        for part in (*config.relative_to(home).parts, 'chromium'):
+            root = folder(root, part)
+        fcntl.flock(root, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if lookup(root, 'SingletonLock'):
+            return
+        profiles = ['Default'] + [s for s in os.listdir(root) if re.fullmatch('Profile [0-9]{1,6}', s)][:64]
+        for profile in profiles:
+            with suppress(OSError, ValueError, RecursionError):
+                configure(root, folder(root, profile))
+
+
+if __name__ == '__main__':
+    with suppress(OSError):
+        main()

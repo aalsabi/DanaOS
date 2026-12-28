@@ -1,0 +1,4 @@
+#pragma once
+#define DANAKIT_VERSION_MAJOR 1
+#define DANAKIT_VERSION_MINOR 0
+#define DANAKIT_VERSION "1.0.0"

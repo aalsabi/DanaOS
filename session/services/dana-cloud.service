@@ -1,0 +1,12 @@
+[Unit]
+Description=Synchronise the DanaOS cloud folders
+PartOf=dana-session.target
+Requisite=dana-cloud-session.service
+After=dana-cloud-session.service
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=1h
+ExecStart=/usr/libexec/danaos/dana-cloud tick
+SuccessExitStatus=75

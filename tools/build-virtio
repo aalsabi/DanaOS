@@ -1,0 +1,27 @@
+#!/bin/bash
+# Build a private copy of the matching Debian wlroots, never install globally.
+set -euo pipefail
+base=$(realpath "$(dirname "$0")/..")
+mkdir -p "$base/.work"
+if [[ $# == 0 ]]; then
+    src=$(mktemp -d "$base/.work/wlroots.XXXXXX")/source
+    (cd "$base/session/virtio/upstream"
+     sha256sum -c SHA256SUMS
+     dpkg-source -x wlroots_0.18.2-3.dsc "$src")
+else
+    src=$(realpath "$1")
+fi
+dest=${2:-"$base/artifacts/virtio"}
+test -f "$src/backend/drm/renderer.c"
+test "$(dpkg-parsechangelog -l"$src/debian/changelog" -SVersion)" = 0.18.2-3
+mkdir -p "$dest" "$base/.work"
+dir=$(mktemp -d "$base/.work/virtio.XXXXXX")
+cp -a "$src/." "$dir"
+cp "$base/session/virtio/linear-copy.h" "$dir/backend/drm/"
+patch -d "$dir" -p1 <"$base/session/virtio/wlroots.patch"
+meson setup "$dir/build" "$dir" -Dexamples=false -Drenderers=gles2 -Dxwayland=enabled -Dbackends=drm,libinput,x11 -Dcolor-management=disabled --prefix=/usr --buildtype=release --wrap-mode=nodownload
+ninja -j3 -C "$dir/build" libwlroots-0.18.so
+install -m644 "$dir/build/libwlroots-0.18.so" "$dest/libwlroots-0.18.so"
+strip --strip-unneeded "$dest/libwlroots-0.18.so"
+install -m644 "$src/LICENSE" "$dest/LICENSE.wlroots"
+(cd "$dest"; sha256sum LICENSE.wlroots libwlroots-0.18.so >SHA256SUMS)

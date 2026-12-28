@@ -1,0 +1,87 @@
+--- a/backend/drm/renderer.c
++++ b/backend/drm/renderer.c
+@@ -11,6 +11,8 @@
+ #include "render/allocator/allocator.h"
+ #include "render/pixel_format.h"
+ #include "render/wlr_renderer.h"
++
++#include "linear-copy.h"
+ 
+ bool init_drm_renderer(struct wlr_drm_backend *drm,
+ 		struct wlr_drm_renderer *renderer) {
+@@ -83,7 +85,10 @@
+ 		return NULL;
+ 	}
+ 
+-	struct wlr_texture *tex = wlr_texture_from_buffer(renderer, buffer);
++	struct wlr_texture *tex = getenv("DANA_QEMU_COPY") ? dana_upload(renderer, buffer) : NULL;
++	if (!tex) {
++		tex = wlr_texture_from_buffer(renderer, buffer);
++	}
+ 	if (tex == NULL) {
+ 		wlr_log(WLR_ERROR, "Failed to import source buffer into multi-GPU renderer");
+ 		return NULL;
+--- a/backend/drm/drm.c
++++ b/backend/drm/drm.c
+@@ -722,6 +722,13 @@
+ 		}
+ 
+ 		// TODO: fallback to modifier-less buffer allocation
++		// The primary swapchain is replaced on resume. Retire the
++		// secondary scanout's old VirtIO resources at the same boundary.
++		uintptr_t source_chain = (uintptr_t)conn->output.swapchain;
++		if (getenv("DANA_QEMU_COPY") &&
++				plane->mgpu_surf.source_chain != source_chain) {
++			finish_drm_surface(&plane->mgpu_surf);
++		}
+ 		bool ok = init_drm_surface(&plane->mgpu_surf, &drm->mgpu_renderer,
+ 			source_buf->width, source_buf->height, &format);
+ 		wlr_drm_format_finish(&format);
+@@ -729,6 +736,7 @@
+ 			return false;
+ 		}
+ 
++		plane->mgpu_surf.source_chain = source_chain;
+ 		local_buf = drm_surface_blit(&plane->mgpu_surf, source_buf);
+ 		if (local_buf == NULL) {
+ 			return false;
+@@ -820,7 +828,11 @@
+ 			return false;
+ 		}
+ 
+-		if (!wlr_drm_format_set_has(&conn->backend->mgpu_formats, dmabuf.format, dmabuf.modifier)) {
++		bool software_copy = getenv("DANA_QEMU_COPY") && dana_gbm_buffer(state->buffer) &&
++            dmabuf.n_planes == 1 &&
++			dmabuf.modifier == DRM_FORMAT_MOD_INVALID &&
++			(dmabuf.format == DRM_FORMAT_ARGB8888 || dmabuf.format == DRM_FORMAT_XRGB8888);
++		if (!software_copy && !wlr_drm_format_set_has(&conn->backend->mgpu_formats, dmabuf.format, dmabuf.modifier)) {
+ 			wlr_drm_conn_log(conn, WLR_DEBUG,
+ 				"Buffer format 0x%"PRIX32" with modifier 0x%"PRIX64" cannot be "
+ 				"imported into multi-GPU renderer",
+--- a/include/backend/drm/renderer.h
++++ b/include/backend/drm/renderer.h
+@@ -17,7 +17,10 @@
+ 	struct wlr_allocator *allocator;
+ };
+ 
++bool dana_gbm_buffer(struct wlr_buffer *buffer);
++
+ struct wlr_drm_surface {
++	uintptr_t source_chain;
+ 	struct wlr_drm_renderer *renderer;
+ 	struct wlr_swapchain *swapchain;
+ };
+--- a/render/allocator/gbm.c
++++ b/render/allocator/gbm.c
+@@ -14,6 +14,11 @@
+ #include "render/drm_format_set.h"
+ 
+ static const struct wlr_buffer_impl buffer_impl;
++
++bool dana_gbm_buffer(struct wlr_buffer *buffer);
++bool dana_gbm_buffer(struct wlr_buffer *buffer) {
++	return buffer->impl == &buffer_impl;
++}
+ 
+ static struct wlr_gbm_buffer *get_gbm_buffer_from_buffer(
+ 		struct wlr_buffer *wlr_buffer) {

@@ -1,0 +1,3 @@
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=DanaOS WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland DISPLAY=:0 DANA_TEST_GUEST=yes GDK_BACKEND=wayland
+export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share"
+export PATH=$PATH:/usr/sbin

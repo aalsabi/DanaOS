@@ -1,0 +1,98 @@
+#!/usr/bin/python3
+"""Build the private Debian 13 amd64 translation runtime. Network use requires --fetch."""
+from pathlib import Path
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+ART = ROOT/'artifacts/text'
+OUTPUT = ART/'dana-text-data_1.0_amd64.deb'
+SOURCES = {
+    'ct.whl': ('7188bb3fee9543912b04bcbd2c7bc09936d761c3a14560bd658f6f435b01a81d',
+        'https://files.pythonhosted.org/packages/a7/6c/863001af0b596adfa538a50fcf3adacb8c7967b3593ddf88afeffe082ea0/ctranslate2-4.9.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl'),
+    'ar_en.argosmodel': ('bc98cd4e27ca1cebfae9b7086b2ebc635e4dbed45e7cb5f0891cb7d22feacfad',
+        'https://argos-net.com/v1/translate-ar_en-1_0.argosmodel'),
+    'en_ar.argosmodel': ('e2a6e84337f7ebbb55f9dc61dcba3a861c0d786ae5a46fa198fd8d6473f5c775',
+        'https://argos-net.com/v1/translate-en_ar-1_0.argosmodel'),
+    'LICENSE.ct': ('54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb',
+        'https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.9.5/LICENSE'),
+    'LICENSE.argos': ('f90866ab74c1b756cc6f7420aed109f598320c9b660aeadbcec6458d0c1a4e1f',
+        'https://raw.githubusercontent.com/argosopentech/argos-translate/master/LICENSE'),
+}
+
+def digest(path):
+    with path.open('rb') as src:
+        return hashlib.file_digest(src, 'sha256').hexdigest()
+
+def build(cache, fetch):
+    ART.mkdir(parents=True, exist_ok=True)
+    cache.mkdir(parents=True, exist_ok=True)
+    for filename, (expected, url) in SOURCES.items():
+        path = cache/filename
+        if fetch and not path.exists():
+            with tempfile.NamedTemporaryFile(dir=cache) as download:
+                subprocess.run(['curl', '--fail', '-sSL', '--proto', '=https', '--proto-redir',
+                    '=https', '--max-time', '600', '--retry', '2', '-o', download.name, url], check=True)
+                if digest(Path(download.name)) != expected:
+                    raise SystemExit('Unexpected download for '+filename)
+                shutil.copyfile(download.name, path)
+        if not path.is_file() or digest(path) != expected:
+            raise SystemExit('Missing or invalid dependency '+filename)
+    with tempfile.TemporaryDirectory(dir=ART) as temp:
+        root = Path(temp)/'root'
+        base = root/'usr/lib/danaos/text'
+        docs = root/'usr/share/doc/dana-text-data'
+        for directory in (root/'DEBIAN', base, docs):
+            directory.mkdir(parents=True)
+        with zipfile.ZipFile(cache/'ct.whl') as wheel:
+            wheel.extractall(base/'python')
+        for direction in ('ar_en','en_ar'):
+            with zipfile.ZipFile(cache/(direction+'.argosmodel')) as model:
+                # Only load tokenizer data and translation weights, never pickle files.
+                for entry in ('metadata.json','README.md','sentencepiece.model',
+                              'model/model.bin','model/shared_vocabulary.txt'):
+                    model.extract(direction+'/'+entry,base)
+        for notice in ('LICENSE.ct','LICENSE.argos'):
+            shutil.copyfile(cache/notice, docs/notice)
+        (docs/'sources').write_text(''.join(sha+'  '+url+'\n' for sha,url in SOURCES.values()))
+        (root/'DEBIAN/control').write_text("""Package: dana-text-data
+Version: 1.0
+Architecture: amd64
+Maintainer: DanaOS Project <build@danaos.invalid>
+Depends: python3 (>= 3.13), python3 (<< 3.14), python3-sentencepiece, python3-numpy, python3-yaml, locales, libstdc++6, libc6
+Description: Private CTranslate2 runtime and Arabic and English Argos models
+""")
+        # Keep language choices process-local. Never change the default locale.
+        post = root/'DEBIAN/postinst'
+        post.write_text("""#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+ for name in en_US ar_SA fr_FR de_DE es_ES; do
+  if [ ! -d "/usr/lib/locale/$name.utf8" ]; then
+    localedef --no-archive -i "$name" -f UTF-8 "$name.UTF-8"
+  fi
+ done
+fi
+""")
+        post.chmod(0o755)
+        subprocess.run(['dpkg-deb','--root-owner-group','-Zzstd','-z5','--build',root,
+                        Path(temp)/'text.deb'], check=True, env=dict(os.environ,SOURCE_DATE_EPOCH='1770000000'))
+        (Path(temp)/'text.deb').replace(OUTPUT)
+    (ART/'SHA256SUMS').write_text(digest(OUTPUT)+'  '+OUTPUT.name+'\n')
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--fetch',action='store_true')
+    parser.add_argument('--cache',type=Path)
+    args=parser.parse_args()
+    os.umask(0o022)
+    if args.fetch or args.cache:
+        build(args.cache or ROOT/'.work/text-cache',args.fetch)
+    if not OUTPUT.exists():
+        raise SystemExit('Prepare the language data first with tools/text-data --fetch')
+    subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=ART,check=True)

@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+# Only executed in a new live-build root. Installed systems always use PAM.
+test -x /usr/bin/dana-session
+test -f /usr/share/danaos/greetd.toml
+test -x /usr/bin/dana-lock || test -x /usr/libexec/danaos/dana-lock
+test -x /usr/bin/dana-disks || test -x /usr/libexec/danaos/dana-disks
+test -x /usr/libexec/danaos/dana-agent
+test -x /usr/libexec/danaos/dana-share
+test -x /usr/bin/dana-apps
+# live-build restores the saved resolver *after* chroot hooks. Replace
+# only its empty placeholder. Leave build DNS and any custom resolver intact.
+if [ ! -L /etc/resolv.conf.orig ] && [ ! -s /etc/resolv.conf.orig ]; then
+ ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf.orig
+fi
+update-initramfs -u -k all
+install -m 644 /usr/share/danaos/greetd.toml /etc/greetd/config.toml
+mkdir -p /etc/systemd/system/greetd.service.d
+cat >/etc/systemd/system/greetd.service.d/dana.conf <<'EOF'
+[Unit]
+After=live-config.service
+[Service]
+ExecStartPre=/usr/local/sbin/dana-greeter-config
+ExecStart=
+ExecStart=/usr/sbin/greetd --config /run/dana-greetd.toml
+EOF
+cat >/usr/local/sbin/dana-greeter-config <<'EOF'
+#!/bin/sh
+set -eu
+# The second head is disconnected with a headless QEMU display backend.
+# Only an explicit multi-display lab profile requests a synthetic connection.
+if grep -qx -e DanaOS-QEMU-Dual -e DanaOS-QEMU-Triple /sys/class/dmi/id/product_name 2>/dev/null &&
+   grep -qx QEMU /sys/class/dmi/id/sys_vendor 2>/dev/null; then
+ for status in /sys/class/drm/card*-Virtual-2/status; do
+  if [ -w "$status" ] && grep -qx disconnected "$status"; then
+   echo on > "$status" || :
+  fi
+ done
+fi
+cp /etc/greetd/config.toml /run/dana-greetd.toml
+if [ -d /run/live/medium ] && grep -qw 'boot=live' /proc/cmdline && id dana >/dev/null 2>&1; then
+ # Only the running live overlay gets the passwordless live-session launcher.
+ if [ -f /usr/share/applications/gparted.desktop ] && [ -x /usr/libexec/danaos/dana-admin ]; then
+   sed -i -e 's|^Exec=.*|Exec=/usr/libexec/danaos/dana-admin editor auto|' \
+          -e 's|^Name\[ar\]=.*|Name[ar]=محرّر الأقسام|' /usr/share/applications/gparted.desktop
+ fi
+ cat >>/run/dana-greetd.toml <<'LIVE' 
+[initial_session]
+command = "/usr/bin/dana-session"
+user = "dana"
+LIVE
+fi
+EOF
+chmod 755 /usr/local/sbin/dana-greeter-config
+systemctl enable greetd.service
+systemctl set-default graphical.target

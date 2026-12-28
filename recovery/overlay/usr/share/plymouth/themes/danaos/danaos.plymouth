@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=DanaOS
+Description=The DanaOS mark above a thin progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/danaos
+ScriptFile=/usr/share/plymouth/themes/danaos/danaos.script

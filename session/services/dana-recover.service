@@ -1,0 +1,10 @@
+[Unit]
+Description=Restore interrupted DanaOS package transaction
+ConditionPathExists=/var/lib/dana-updates/pending
+After=local-fs.target
+Before=greetd.service display-manager.service dana-update.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/danaos/dana-admin resume-update
+TimeoutStartSec=10min

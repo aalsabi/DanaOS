@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Name[ar]=إعدادات النظام
+Exec=/usr/libexec/danaos/dana-settings %F
+Icon=app:settings
+Categories=System;Settings;
+Keywords=preferences;control;تفضيلات;إعدادات;

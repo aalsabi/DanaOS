@@ -1,0 +1,321 @@
+#!/usr/bin/python3
+"""Apply non-destructive user defaults for supported DanaOS applications."""
+from contextlib import ExitStack, suppress
+import configparser
+import fcntl
+import subprocess
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+
+
+def original_css(version):
+    button = 'windowcontrols button' if version == 4 else 'headerbar button.titlebutton'
+    rules = ['/* DanaOS window controls v1 */', f"""
+{button} {{
+  min-width: 16px; min-height: 16px;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  border: none; box-shadow: none;
+  padding: 0; margin: 3px 2px;
+  border-radius: 100%;
+}}
+{button} image {{ opacity: 0; }}
+{button}:hover image {{ opacity: .8; color: #231c19; }}
+"""]
+    for key, color in [('close','#ff5f57'),('minimize','#ffbd35'),('maximize','#29c840'),
+                       ('restore','#29c840')]:
+        rules.append(f'{button}.{key} {{ background-image: radial-gradient(circle closest-side, {color} 87%, transparent 100%); }}')
+    rules.append(f'{button}:backdrop {{ background-image: radial-gradient(circle closest-side, #939499 87%, transparent 100%); }}')
+    if version == 4:
+        rules.append("""
+popover.menu contents { border-radius: 15px; padding: 5px; }
+popover.menu modelbutton { border-radius: 8px; padding: 5px 10px; }
+popover.menu modelbutton:hover { background-color: #167bf0; color: white; }
+""")
+    else:
+        rules.append('menu { border-radius: 15px; padding: 5px; } menuitem { border-radius: 8px; padding: 5px 10px; }')
+    return ('\n'.join(rules)+'\n').encode()
+
+
+def css(version):
+    extra = """
+/* DanaOS window chrome v2 */
+headerbar { min-height: 38px; padding: 3px 8px; box-shadow: none; }
+headerbar .title { font-weight: 600; }
+entry, spinbutton { border-radius: 12px; }
+button.suggested-action { background: #1978ed; color: white; border-radius: 17px; }
+"""
+    if version == 4:
+        extra += """
+headerbar > windowhandle > box { border-spacing: 5px; }
+headerbar button:not(.close):not(.minimize):not(.maximize):not(.restore) { border-radius: 15px; }
+searchentry { border-radius: 17px; padding: 4px 10px; }
+.navigation-sidebar row { border-radius: 9px; margin: 1px 6px; }
+.navigation-sidebar row:selected { background: #1978ed; color: white; }
+"""
+    else:
+        extra += """
+headerbar button:not(.titlebutton), entry.search { border-radius: 15px; }
+menuitem:hover { background-color: #1978ed; color: white; }
+"""
+    return original_css(version) + extra.encode()
+
+
+def qss(dark, calculator=False):
+    window, card, ink, border, hover, base = (
+        ("#262831", "#393d47", "#f6f7fc", "#50535e", "#494e5d", "#1d1f27")
+        if dark else ("#eef1f7", "#ffffff", "#181b27", "#d6dbe5", "#dceafb", "#ffffff")
+    )
+    base_rules = f"""/* DanaOS Qt Widgets v1 */
+QMainWindow, QDialog {{ background: {window}; color: {ink}; }}
+QMainWindow QLabel, QStatusBar, QToolBar {{ color: {ink}; background: transparent; }}
+QToolBar, QMenuBar {{ border: none; padding: 3px; spacing: 4px; background: {window}; color: {ink}; }}
+QToolButton {{ border: none; border-radius: 11px; padding: 4px; color: {ink}; }}
+QPushButton {{ background: {card}; color: {ink}; border: 1px solid {border}; border-radius: 14px; min-height: 28px; padding: 2px 7px; }}
+QPushButton:hover, QToolButton:hover {{ background: {hover}; }}
+QPushButton:pressed, QPushButton:checked, QPushButton:default, QToolButton:checked {{ background: #1978ed; color: white; }}
+QPushButton:disabled, QToolButton:disabled, QMenu::item:disabled {{ color: #858d9b; }}
+QLineEdit, QComboBox {{ background: {base}; color: {ink}; border: 1px solid {border}; border-radius: 10px; padding: 4px 8px; selection-background-color:#1978ed; selection-color:white; }}
+QLineEdit:focus {{ border-color: #1978ed; }}
+QMenu {{ background: {card}; color: {ink}; border: 1px solid {border}; padding: 5px; border-radius: 13px; }}
+QMenu::item {{ border-radius: 7px; padding: 5px 24px; }}
+QMenu::item:selected, QMenuBar::item:selected {{ background: #1978ed; color:white; }}
+QMenu::separator {{ height:1px; background:{border}; margin: 4px 10px; }}
+""".encode()
+    if not calculator:
+        return base_rules
+    # KCalc paints its own dark key labels, even on a dark Qt palette.
+    keys = """/* DanaOS KCalc keys */
+QPushButton { color:#171b23; background:%s; border:1px solid #929eaf; border-radius:18px; font-weight:600; }
+QPushButton:hover { background:#dce4f1; }
+QPushButton:pressed, QPushButton:checked { background:#9bbdec; }
+QPushButton#pbPlus, QPushButton#pbMinus, QPushButton#pbDivision, QPushButton#pbMultiplication, QPushButton#pbEqual { color:#211605; background:#ffa32f; border-color:#e48912; }
+QPushButton#pbClear, QPushButton#pbAllClear, QPushButton#pbPercent, QPushButton#pbParenOpen, QPushButton#pbParenClose { background:#e0e6ee; }
+QPushButton#pbPlus:hover, QPushButton#pbMinus:hover, QPushButton#pbDivision:hover, QPushButton#pbMultiplication:hover, QPushButton#pbEqual:hover { background:#ffbe66; }
+QPushButton#pbPlus:pressed, QPushButton#pbMinus:pressed, QPushButton#pbDivision:pressed, QPushButton#pbMultiplication:pressed, QPushButton#pbEqual:pressed { background:#f89522; }
+""" % ('#bcc5d1' if dark else '#ffffff')
+    return base_rules + keys.encode()
+
+
+LEGACY_EDITOR = b'{\n  "window.titleBarStyle": "native",\n  "window.menuStyle": "native"\n}\n'
+# The desktop provides a subset of the menu. Alt still exposes every editor command.
+EDITOR_DEFAULTS = b"""{
+  "window.titleBarStyle": "native",
+  "window.menuStyle": "native",
+  "window.menuBarVisibility": "toggle",
+  "window.autoDetectColorScheme": true
+}
+"""
+EDITORS = {'com.visualstudio.code': 'Code', 'com.vscodium.codium': 'VSCodium'}
+BROWSERS = {'org.chromium.Chromium': ('chromium',),
+            'com.google.Chrome': ('google-chrome',),
+            'com.brave.Browser': ('BraveSoftware', 'Brave-Browser'),
+            'com.microsoft.Edge': ('microsoft-edge',)}
+GTK = {'org.mozilla.firefox', 'org.mozilla.Thunderbird', 'org.inkscape.Inkscape',
+       'org.gimp.GIMP', 'org.gnome.Calculator', 'org.gnome.clocks'}
+QT = {'org.kde.kcalc', 'org.kde.kwrite'}
+NATIVE = {'code': 'com.visualstudio.code', 'codium': 'com.vscodium.codium',
+          'google-chrome': 'com.google.Chrome', 'brave-browser': 'com.brave.Browser',
+          'microsoft-edge': 'com.microsoft.Edge'}
+
+
+def edge_welcome(parent, profile, mode):
+    # Edge 159.0.4402.72-1 dereferences importerType in its Linux welcome page.
+    # Use the per-user Cobalt flag only on that build. Never create a consent
+    # marker or change an existing flags file, including files without our xattr.
+    wanted = b'--no-first-run\n'
+    flags = 'edge-flags.conf'
+    affected = False
+    if mode == 'apply':
+        versions = subprocess.run(['flatpak','list','--user','--app','--columns=application,version'],
+                                  capture_output=True, text=True, timeout=10, check=True)
+        affected = 'com.microsoft.Edge\t159.0.4402.72-1' in versions.stdout.splitlines()
+    try:
+        info = os.stat(flags, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        if not affected:
+            return
+        try:
+            os.stat('First Run', dir_fd=profile, follow_symlinks=False)
+            return
+        except FileNotFoundError:
+            pass
+        fd = os.open(flags, os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_WRONLY, 0o600, dir_fd=parent)
+        with os.fdopen(fd, 'wb') as out:
+            os.setxattr(fd, 'user.danaos.default', b'edge-welcome-v1')
+            out.write(wanted)
+        return
+    if affected or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != len(wanted):
+        return
+    fd = os.open(flags, os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW, dir_fd=parent)
+    with os.fdopen(fd, 'rb') as src:
+        if (os.getxattr(fd,'user.danaos.default') == b'edge-welcome-v1'
+                and src.read(len(wanted)+1) == wanted
+                and os.path.samestat(os.fstat(fd),os.stat(flags, dir_fd=parent, follow_symlinks=False))):
+            os.unlink(flags, dir_fd=parent)
+
+
+def style(mode, app, *, native=False, automatic=False):
+    if mode not in ('apply','restore') or len(app)>255 or not re.fullmatch(
+            r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_-]*){2,}', app):
+        raise ValueError('Invalid application ID or mode')
+    # An application can write its own config. Never follow even a parent
+    # symlink, write an existing file, or read a pipe or device.
+    with ExitStack() as stack:
+        def directory(parent, component, create):
+            if create:
+                try:
+                    os.mkdir(component, mode=0o700, dir_fd=parent)
+                except FileExistsError:
+                    pass
+            fd = os.open(component,os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY,dir_fd=parent)
+            stack.callback(os.close,fd)
+            return fd
+        home = directory(None, Path.home(), False)
+        config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home()/'.config')
+        parts = config.relative_to(Path.home()).parts
+        if '..' in parts:
+            raise ValueError('Invalid configuration directory')
+        root = home
+        for part in parts:
+            root = directory(root, part, True)
+        choices = directory(directory(root, 'danaos', True), 'window-style-off', True)
+        # The store and the desktop installation monitor may notice the same transaction.
+        fcntl.flock(choices, fcntl.LOCK_EX)
+        if automatic:
+            try:
+                os.stat(app, dir_fd=choices, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                return
+        if mode == 'restore':
+            with suppress(FileExistsError):
+                os.mkdir(app, mode=0o700, dir_fd=choices)
+        parent = root if native else home
+        if not native:
+            for name in ('.var','app',app,'config'):
+                parent=directory(parent,name,mode=='apply')
+        changes=[]
+        profiles=[]
+        if app in EDITORS:
+            folder = directory(directory(parent, EDITORS[app], mode=='apply'), 'User', mode=='apply')
+            # Leave existing JSONC, including comments, untouched.
+            profiles.append((folder, 'settings.json', EDITOR_DEFAULTS))
+        elif app in BROWSERS:
+            folder = parent
+            for component in BROWSERS[app]:
+                folder = directory(folder, component, mode=='apply')
+            try:
+                os.stat('SingletonLock', dir_fd=folder, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                raise ValueError('Browser is running')
+            if not native and app == 'com.microsoft.Edge':
+                with suppress(OSError, subprocess.SubprocessError):
+                    edge_welcome(parent, folder, mode)
+            folder = directory(folder, 'Default', mode=='apply')
+            profiles.append((folder, 'Preferences', b'{"browser":{"custom_chrome_frame":false}}\n'))
+        elif app in QT:
+            calculator = app == 'org.kde.kcalc'
+            profiles=[(parent,'danaos-light.qss',qss(False, calculator)),
+                      (parent,'danaos-dark.qss',qss(True, calculator))]
+        else:
+            for version in (3,4):
+                try:
+                    folder=directory(parent,f'gtk-{version}.0',mode=='apply')
+                except FileNotFoundError:
+                    continue
+                profiles.append((folder,'gtk.css',css(version)))
+        for folder,filename,wanted in profiles:
+            try:
+                info=os.stat(filename,dir_fd=folder,follow_symlinks=False)
+            except FileNotFoundError:
+                if mode=='apply':
+                    changes.append((folder,filename,wanted))
+                continue
+            accepted=[wanted]
+            if filename == 'settings.json' and mode == 'restore':
+                accepted.append(LEGACY_EDITOR)
+            elif filename=='gtk.css':
+                accepted.append(wanted.split(b'\n/* DanaOS window chrome v2 */',1)[0])
+            elif app == 'org.kde.kcalc':
+                accepted.append(wanted.split(b'/* DanaOS KCalc keys */',1)[0])
+            if not stat.S_ISREG(info.st_mode) or info.st_size not in map(len,accepted) or info.st_nlink!=1:
+                raise ValueError('A custom style is present')
+            fd=os.open(filename,os.O_NOFOLLOW|os.O_RDONLY|os.O_NONBLOCK,dir_fd=folder)
+            with os.fdopen(fd,'rb') as source:
+                if source.read(len(wanted)+1) not in accepted:
+                    raise ValueError('Existing style preserved')
+                if mode == 'restore' and filename in ('Preferences','settings.json'):
+                    # Identical JSON may belong to the user. A replaced or unmarked
+                    # browser/editor file must survive even when its bytes match.
+                    try:
+                        if os.getxattr(fd, 'user.danaos.default') != b'window-v1':
+                            continue
+                    except OSError:
+                        continue
+            if mode=='restore':
+                changes.append((folder,filename,None))
+        for folder,filename,data in changes:
+            if data is None:
+                os.unlink(filename,dir_fd=folder)
+            else:
+                fd=os.open(filename,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=folder)
+                with os.fdopen(fd,'wb') as out:
+                    out.write(data)
+                    if filename in ('Preferences','settings.json'):
+                        with suppress(OSError):
+                            os.setxattr(fd, 'user.danaos.default', b'window-v1')
+        if mode == 'apply' and not automatic:
+            with suppress(FileNotFoundError):
+                os.rmdir(app, dir_fd=choices)
+
+
+def automatic_style(target=None):
+    if os.getenv('XDG_CURRENT_DESKTOP') != 'DanaOS' or os.getenv('XDG_SESSION_TYPE') != 'wayland':
+        return
+    base = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home()/'.config')
+    prefs = configparser.ConfigParser(interpolation=None, strict=False)
+    prefs.read(base/'DanaOS/Desktop.ini', encoding='utf-8')
+    if (not prefs.getboolean('General', 'autoWindowStyle', fallback=True)
+            or prefs.getboolean('General', 'increaseContrast', fallback=False)):
+        return
+    if target is None:
+        for name, app in NATIVE.items():
+            if Path('/usr/share/applications', name + '.desktop').is_file():
+                with suppress(ValueError, OSError):
+                    style('apply', app, native=True, automatic=True)
+    # Only genuine user installations are eligible. Do not infer toolkit from
+    # a search result or from an arbitrary application name.
+    inventory = subprocess.run(
+        ['flatpak','list','--user','--app','--columns=application,runtime'],
+        stdout=subprocess.PIPE, text=True, timeout=12, check=True)
+    for line in inventory.stdout.splitlines():
+        app, _, runtime = line.partition('\t')
+        if target is not None and app != target:
+            continue
+        if (app in QT or app in GTK or app in EDITORS or app in BROWSERS or
+                runtime.startswith('org.gnome.Platform/')):
+            with suppress(ValueError, OSError):
+                style('apply', app, automatic=True)
+
+
+if __name__=='__main__':
+    try:
+        if sys.argv[1:] == ['--sync']:
+            automatic_style()
+        elif len(sys.argv) == 3 and sys.argv[1] == 'auto':
+            automatic_style(sys.argv[2])
+        elif len(sys.argv) == 3:
+            style(*sys.argv[1:])
+        else:
+            raise ValueError('Expected --sync or a mode and an application ID')
+    except (ValueError, OSError, configparser.Error, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

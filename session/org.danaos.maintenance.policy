@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <vendor>DanaOS</vendor>
+  <action id="org.danaos.maintenance.create">
+    <description>Authenticate to create a standard account in DanaOS</description>
+    <description xml:lang="ar">يتطلب إنشاء حساب عادي في دانة موافقة المسؤول</description>
+    <message>يتطلب إنشاء حساب عادي في دانة موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to create a standard account in DanaOS</message>
+    <message xml:lang="ar">يتطلب إنشاء حساب عادي في دانة موافقة المسؤول</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">create</annotate>
+  </action>
+  <action id="org.danaos.maintenance.refresh">
+    <description>Authenticate to refresh signed package indexes</description>
+    <description xml:lang="ar">يتطلب تحديث فهارس البرامج موافقة المسؤول</description>
+    <message>يتطلب تحديث فهارس البرامج موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to refresh signed package indexes</message>
+    <message xml:lang="ar">يتطلب تحديث فهارس البرامج موافقة المسؤول</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">refresh</annotate>
+  </action>
+  <action id="org.danaos.maintenance.upgrade">
+    <description>Authenticate to install the reviewed updates</description>
+    <description xml:lang="ar">يتطلب تثبيت التحديثات التي راجعتها موافقة المسؤول</description>
+    <message>يتطلب تثبيت التحديثات التي راجعتها موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to install the reviewed updates</message>
+    <message xml:lang="ar">يتطلب تثبيت التحديثات التي راجعتها موافقة المسؤول</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">upgrade</annotate>
+  </action>
+  <action id="org.danaos.maintenance.install">
+    <description>Authenticate to install DanaOS on the selected disk</description>
+    <description xml:lang="ar">يتطلب تثبيت دانة على القرص المحدد موافقة المسؤول</description>
+    <message>يتطلب تثبيت دانة على القرص المحدد موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to install DanaOS on the selected disk</message>
+    <message xml:lang="ar">يتطلب تثبيت دانة على القرص المحدد موافقة المسؤول</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install</annotate>
+  </action>
+  <action id="org.danaos.maintenance.wake">
+    <description>Schedule or cancel a one-time wake timer</description>
+    <description xml:lang="ar">جدولة الإيقاظ لمرة واحدة أو إلغاؤه</description>
+    <message>يتطلب ضبط مؤقّت الإيقاظ أو إلغاؤه موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to schedule or cancel a one-time wake timer</message>
+    <message xml:lang="ar">يتطلب ضبط مؤقّت الإيقاظ أو إلغاؤه موافقة المسؤول</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">wake</annotate>
+  </action>
+  <action id="org.danaos.maintenance.firmware">
+    <description>Install missing firmware</description>
+    <description xml:lang="ar">تثبيت حزم الأجهزة الناقصة</description>
+    <message>يتطلب تثبيت حزم الأجهزة الناقصة موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to install missing firmware</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">firmware</annotate>
+  </action>
+  <action id="org.danaos.maintenance.dana-update">
+    <description>Update DanaOS packages</description>
+    <description xml:lang="ar">تحديث حزم دانة</description>
+    <message>يتطلب تحديث حزم دانة موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to update danaos packages</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">dana-update</annotate>
+  </action>
+  <action id="org.danaos.maintenance.restore">
+    <description>Restore the previous DanaOS packages</description>
+    <description xml:lang="ar">استرداد الإصدار السابق لحزم دانة</description>
+    <message>يتطلب استرداد الإصدار السابق لحزم دانة موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to restore the previous danaos packages</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">restore</annotate>
+  </action>
+  <action id="org.danaos.maintenance.auto-on">
+    <description>Enable automatic DanaOS updates</description>
+    <description xml:lang="ar">تشغيل تحديثات دانة التلقائية</description>
+    <message>يتطلب تشغيل تحديثات دانة التلقائية موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to enable automatic danaos updates</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">auto-on</annotate>
+  </action>
+  <action id="org.danaos.maintenance.auto-off">
+    <description>Disable automatic DanaOS updates</description>
+    <description xml:lang="ar">إيقاف تحديثات دانة التلقائية</description>
+    <message>يتطلب إيقاف تحديثات دانة التلقائية موافقة المسؤول</message>
+    <message xml:lang="en">Authenticate to disable automatic danaos updates</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/danaos/dana-admin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">auto-off</annotate>
+  </action>
+</policyconfig>

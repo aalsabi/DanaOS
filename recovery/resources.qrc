@@ -1,0 +1,8 @@
+<RCC>
+  <qresource prefix="/danaos">
+    <file alias="locale-ar.json">../kit/locale-ar.json</file>
+    <file alias="light.jpg">packages/dana-artwork/usr/share/danaos/wallpapers/dana-light.jpg</file>
+    <file alias="dark.jpg">packages/dana-artwork/usr/share/danaos/wallpapers/dana-dark.jpg</file>
+    <file alias="ar.json">packages/libdanakit1/usr/share/danaos/i18n/ar/danakit.json</file>
+  </qresource>
+</RCC>

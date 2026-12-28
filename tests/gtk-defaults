@@ -1,0 +1,27 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+export HOME=$tmp XDG_CONFIG_HOME=$tmp/.config XDG_RUNTIME_DIR=$tmp GSETTINGS_BACKEND=memory
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
+unset GTK_THEME GSETTINGS_SCHEMA_DIR
+mkdir -p "$XDG_CONFIG_HOME/DanaOS"
+test -r session/gtk/defaults
+for theme in light dark;do
+  (
+    if test "$theme" = dark; then printf '[General]\ndark=true\n' >"$XDG_CONFIG_HOME/DanaOS/Desktop.ini";fi
+    . session/gtk/defaults
+    test -s "$GSETTINGS_SCHEMA_DIR/gschemas.compiled"
+    test "$(gsettings get org.gnome.desktop.interface gtk-theme)" = "'DanaOS'"
+    test "$(gsettings get org.gnome.desktop.wm.preferences button-layout)" = "'close,minimize,maximize:'"
+    test "${XDG_CONFIG_DIRS%%:*}" = "/usr/share/danaos/gtk/$theme"
+    if test "$theme" = dark;then
+      test "$(gsettings get org.gnome.desktop.interface color-scheme)" = "'prefer-dark'"
+    fi
+  )
+done
+export GTK_THEME=Existing
+. session/gtk/defaults
+test -z "${GSETTINGS_SCHEMA_DIR:-}"
+echo "PASS private GTK defaults, dark appearance, button order and explicit theme preserved"

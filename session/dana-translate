@@ -1,0 +1,54 @@
+#!/usr/bin/python3 -I
+"""Offline Arabic/English translation. Input and output are UTF-8 pipes only."""
+from pathlib import Path
+import os
+import re
+import sys
+
+DATA = Path('/usr/lib/danaos/text')
+
+
+def translate(source, direction):
+    # No downloads or dynamic model discovery. The image supplies a private,
+    # checksum-verified CTranslate2 wheel and two SentencePiece tokenizers.
+    if direction not in ('en_ar', 'ar_en') or not source.strip() or len(source) > 5000:
+        raise ValueError()
+    os.environ['OMP_NUM_THREADS'] = '2'
+    os.environ['OPENBLAS_NUM_THREADS'] = '1'
+    sys.path.insert(0, str(DATA/'python'))
+    import ctranslate2
+    import sentencepiece
+    model = DATA/direction
+    codec = sentencepiece.SentencePieceProcessor(model_file=str(model/'sentencepiece.model'))
+    engine = ctranslate2.Translator(str(model/'model'), device='cpu', compute_type='int8',
+                                    intra_threads=2, inter_threads=1)
+    chunks, lines = [], []
+    for line in source.splitlines():
+        count = len(chunks)
+        for sentence in re.split(r'(?<=[.!?؟؛])\s+', line.strip()):
+            tokens = codec.encode(sentence, out_type=str)
+            while tokens:
+                split = min(len(tokens), 140)
+                if split < len(tokens):
+                    split = next((i for i in range(split, 85, -1) if tokens[i].startswith('▁')), split)
+                chunks.append(tokens[:split])
+                tokens = tokens[split:]
+        lines.append((count, len(chunks)))
+    results = engine.translate_batch(chunks, max_batch_size=8, beam_size=3,
+                                     max_input_length=160, max_decoding_length=300,
+                                     repetition_penalty=1.05)
+    translated = [codec.decode(result.hypotheses[0]) for result in results]
+    return '\n'.join(' '.join(translated[a:b]) for a,b in lines)
+
+
+if __name__ == '__main__':
+    try:
+        raw = sys.stdin.buffer.read(20001)
+        if len(sys.argv) != 2 or len(raw) > 20000:
+            raise ValueError()
+        result = translate(raw.decode('utf-8'), sys.argv[1])
+        if not result.strip():
+            raise ValueError()
+        sys.stdout.buffer.write(result.encode('utf-8'))
+    except (ImportError, OSError, RuntimeError, ValueError, IndexError):
+        sys.exit(1)

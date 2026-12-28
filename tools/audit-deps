@@ -1,0 +1,32 @@
+#!/usr/bin/python3
+import sys, re, pathlib, json, subprocess, argparse
+from pathlib import Path
+p=argparse.ArgumentParser(description="Audit DanaOS link closure and source files. Use --image with an unpacked root filesystem.")
+p.add_argument('build',nargs='?',default='build/release')
+p.add_argument('--image',type=Path)
+a=p.parse_args()
+hits=[]
+bad=re.compile(r'Qt6(Qml|Quick|WebEngine|WebView)|lib(mozjs|javascriptcore|node|duktape|quickjs|v8)|electron',re.I)
+if a.image:
+    if not (a.image/'etc/os-release').exists(): p.error("expected unpacked rootfs")
+    for f in a.image.rglob('*'):
+        if f.is_file() and bad.search(f.name):hits.append(str(f.relative_to(a.image)))
+    output={"image":"FAIL" if hits else "PASS","engine_files":hits,"coverage":"filenames"}
+    target='image-audit.json'
+else:
+    bins=[x for x in Path(a.build).iterdir() if x.is_file() and x.read_bytes()[:4]==b'\x7fELF' and not x.is_symlink()]
+    if not bins:p.error('compile the project first')
+    for b in bins:
+        dyn=subprocess.check_output(['readelf','-d',b],text=True)
+        linked=subprocess.check_output(['ldd',b],text=True)
+        if bad.search(dyn+linked) or 'not found' in linked:hits.append(b.name)
+    for folder in ["kit","shell","apps","session","login","lock","compat","tools","tests","examples"]:
+        for src in Path(folder).rglob('*'):
+            if src.suffix.lower() in ['.js','.jsx','.cjs','.mjs','.ts','.tsx','.qml']: hits.append(str(src))
+            if src.is_file() and src.suffix in ('.cpp','.h','.hpp','.cc','.cxx','.c') and (folder=='apps' or 'kit/include' in str(src)) and re.search(r'#include\s*[<"]Q|QWidget|QString|QObject',src.read_text()):hits.append(str(src))
+    output={"components":"FAIL" if hits else "PASS","binaries":sorted(b.name for b in bins),"hits":hits,"coverage":"project sources, readelf, ldd","runtime_plugins":"NOT RUN","image":"NOT RUN"}
+    target='dependency-audit.json'
+Path('artifacts').mkdir(exist_ok=True)
+(Path('artifacts')/target).write_text(json.dumps(output,indent=2)+'\n')
+print(json.dumps(output))
+sys.exit(bool(hits))

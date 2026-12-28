@@ -1,0 +1,5 @@
+#!/bin/sh
+# The logo is the first thing to be seen: the messages before it are black on black, the menu (Escape) is not.
+echo 'set color_normal=black/black'
+echo 'set menu_color_normal=light-gray/black'
+echo 'set menu_color_highlight=black/light-gray'

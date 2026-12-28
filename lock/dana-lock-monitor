@@ -1,0 +1,58 @@
+#!/usr/bin/python3 -I
+"""Supervise one swaylock per session. Never authenticate or accept passwords."""
+import os
+import socket
+import subprocess
+import sys
+
+
+def notify():
+    address = os.environ['NOTIFY_SOCKET']
+    if address.startswith('@'):
+        address = '\0' + address[1:]
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as channel:
+        channel.sendto(b'READY=1', address)
+
+
+def set_hint(locked):
+    # This is advisory only. Only the compositor's readiness pipe authorizes sleep.
+    try:
+        import dbus
+        bus = dbus.SystemBus()
+        name = 'org.freedesktop.login1'
+        manager = bus.get_object(name, '/org/freedesktop/login1', introspect=False)
+        path = manager.GetSession(sys.argv[1], dbus_interface=name+'.Manager', timeout=.6)
+        session = bus.get_object(name, path, introspect=False)
+        session.SetLockedHint(dbus.Boolean(locked), dbus_interface=name+'.Session', timeout=.6)
+    except Exception as error:
+        print('Unable to update session lock hint:', error, file=sys.stderr)
+
+
+def supervise(command, hint, ready):
+    env = os.environ.copy()
+    env.pop('NOTIFY_SOCKET', None)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, 'rb', buffering=0) as reader:
+        try:
+            process = subprocess.Popen(command(write_fd), pass_fds=(write_fd,), env=env,
+                                       stdin=subprocess.DEVNULL)
+        finally:
+            os.close(write_fd)
+        if reader.read(1) != b'\n' or process.poll() is not None:
+            return process.wait() or 1
+    hint(True)
+    ready()
+    result = process.wait()
+    if result == 0:
+        hint(False)
+    return result
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2 or not os.environ.get('NOTIFY_SOCKET'):
+        sys.exit(2)
+    def locker(fd):
+        return ['/usr/bin/swaylock', '--ready-fd', str(fd), '--color', '202c50',
+                '--indicator-caps-lock', '--show-failed-attempts', '--ignore-empty-password',
+                '--ring-color', '83bff4', '--key-hl-color', 'f0ae81', '--inside-color', '263256']
+    sys.exit(supervise(locker, set_hint, notify))

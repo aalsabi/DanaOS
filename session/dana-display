@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+"""Apply one Wayland output trial. Only an explicit keep byte commits it."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import select
+import subprocess
+import sys
+
+transforms = {"normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"}
+
+
+def mode_text(mode):
+    name = f"{int(mode['width'])}x{int(mode['height'])}"
+    return name + (f"@{mode['refresh']:.3f}Hz" if mode.get("refresh", 0) > 0 else "")
+
+
+def values(output):
+    mode = next(m for m in output["modes"] if m.get("current"))
+    return dict(mode=mode_text(mode), scale=output["scale"], transform=output["transform"],
+                x=output["position"]["x"], y=output["position"]["y"])
+
+
+def read_output(before):
+    raw = subprocess.check_output(["wlr-randr", "--json"], timeout=4)
+    for row in json.loads(raw):
+        if row.get("enabled") and all(row.get(k) == before.get(k)
+                                      for k in ("name", "make", "model", "serial", "description")):
+            return row
+    raise ValueError("Output disconnected or replaced")
+
+
+def apply(name, setting):
+    args = ["wlr-randr", "--output", name, "--mode", setting["mode"], "--scale", str(setting["scale"]),
+            "--pos", f'{setting["x"]},{setting["y"]}', "--transform", setting["transform"]]
+    subprocess.run(args, timeout=5, check=True, stdout=subprocess.DEVNULL)
+
+
+def trial(before, desired):
+    current = read_output(before)
+    original = values(current)
+    if (values(before) != original or desired["mode"] not in map(mode_text, current["modes"])
+            or desired["transform"] not in transforms or not .5 <= desired["scale"] <= 4
+            or not all(type(desired[k]) is int and abs(desired[k]) <= 65535 for k in ("x", "y"))):
+        raise ValueError("Invalid or stale trial")
+    keep = False
+    try:
+        apply(current["name"], desired)
+        os.write(1, b"APPLIED\n")
+        if select.select([0], [], [], 15)[0]:
+            keep = os.read(0, 1) == b"K"
+    finally:
+        if not keep:
+            read_output(before)
+            apply(current["name"], original)
+
+
+if __name__ == "__main__":
+    try:
+        with (Path(os.environ["XDG_RUNTIME_DIR"]) / "dana-display.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            trial(json.loads(sys.argv[1]), json.loads(sys.argv[2]))
+    except (OSError, ValueError, KeyError, TypeError, IndexError, StopIteration, subprocess.SubprocessError):
+        sys.exit(1)

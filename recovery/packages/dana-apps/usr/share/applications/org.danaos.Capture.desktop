@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DanaCapture
+Name[ar]=الالتقاط
+Exec=/usr/libexec/danaos/dana-capture %F
+Icon=app:capture
+Categories=Utility;
+Keywords=screenshot;record;screen;لقطة;تسجيل;شاشة;

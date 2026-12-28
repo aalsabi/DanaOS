@@ -1,0 +1,9 @@
+[Unit]
+Description=DanaOS cloud session key directory
+PartOf=dana-session.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/true
+RemainAfterExit=yes
+RuntimeDirectory=dana-cloud
+RuntimeDirectoryMode=0700

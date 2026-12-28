@@ -1,0 +1,26 @@
+set -eu
+test "$(hostname)" = dana-lab
+test "$(systemd-detect-virt)" = kvm
+test "$(id -un)" = lab
+test "$(ls /sys/class/net)" = lo
+cd /tmp/plus-lab
+test -O . && test ! -L /tmp/plus-lab || exit 1
+source vm-env
+python3 - <<'PY'
+import json,subprocess as sp,time
+def output():
+    return next(x for x in json.loads(sp.check_output(['wlr-randr','--json'])) if x['name']=='Virtual-3')
+before=output()
+assert before['transform']=='normal'
+mode=next(x for x in before['modes'] if x.get('current'))
+desired=dict(mode=f"{mode['width']}x{mode['height']}@{mode['refresh']:.3f}Hz",scale=before['scale'],transform='180',**before['position'])
+for trial in ['EOF','timeout']:
+    start=time.monotonic()
+    p=sp.Popen(['/usr/libexec/danaos/dana-display',json.dumps(before),json.dumps(desired)],stdin=sp.PIPE,stdout=sp.PIPE)
+    assert p.stdout.readline()==b'APPLIED\n' and output()['transform']=='180'
+    if trial=='EOF': p.stdin.close()
+    assert p.wait(timeout=24)==0 and output()['transform']=='normal'
+    t=time.monotonic()-start
+    print(f'PASS Virtual-3 rollback on {trial} in {t:.2f}s')
+    assert t>=15 if trial=='timeout' else t<6
+PY

@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+project(DanaEditor LANGUAGES CXX)
+find_package(DanaKit 1 CONFIG REQUIRED)
+add_executable(example-editor main.cpp)
+target_link_libraries(example-editor PRIVATE DanaKit::DanaKit)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DanaSoftware
+Name[ar]=البرامج
+Exec=/usr/libexec/danaos/dana-software %F
+Icon=app:software
+Categories=System;PackageManager;
+Keywords=install;update;apps;store;تثبيت;تحديث;برامج;

@@ -1,0 +1,11 @@
+{
+    "dock.pinned": [
+        "org.danaos.Delver",
+        "org.danaos.Apps",
+        "org.danaos.Notes",
+        "org.danaos.Preview",
+        "org.danaos.Capture",
+        "org.danaos.Software",
+        "org.danaos.Settings"
+    ]
+}

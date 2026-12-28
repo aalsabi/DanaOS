@@ -1,0 +1,35 @@
+#!/bin/bash
+# Run the unmodified live medium with an ephemeral, previously enrolled OVMF profile.
+set -euo pipefail
+umask 077
+if [[ $# != 2 || ${1:-} == --help ]]; then
+    echo 'Usage: tools/test-vm-secure FILE.iso DanaOS-2026-12-28.4-QEMU-MOK.fd'
+    [[ ${1:-} == --help ]] && exit 0
+    exit 2
+fi
+project=$(cd "$(dirname "$0")/.." && pwd)
+source "$project/tools/virtio-display"
+iso=$(realpath -- "$1")
+code=$(realpath -- "${DANA_OVMF_DIR:-/usr/share/OVMF}/OVMF_CODE_4M.secboot.fd")
+[[ -f $iso && -r $iso && -f $code && -f $2 && $code != *,* && $iso != *,* ]] || exit 2
+vm=$(mktemp -d)
+trap 'rm -f -- "$vm/vars.fd"; rmdir -- "$vm"' EXIT
+[[ $vm != *,* ]] || exit 2
+cp -- "$2" "$vm/vars.fd"
+chmod 600 "$vm/vars.fd"
+expected=cfff3c67f088abfdbc20a4f5ad17da8fc2a78098fb5d08a17ebcdd020ba1bd53
+[[ $(sha256sum <"$vm/vars.fd") == "$expected  -" ]] || {
+    echo 'Unexpected firmware profile. Use the verified QEMU-only DanaOS MOK profile.' >&2
+    exit 1
+}
+display_args=()
+dana_gpu virtio-gpu-pci vgpu gport 2 max_outputs=1,romfile=,xres=1280,yres=800
+qemu-system-x86_64 -name DanaOS-SecureTest -no-user-config -nodefaults \
+    -machine q35,accel=kvm,smm=on,hpet=off -cpu host -m 4096 -smp 4 \
+    -global driver=cfi.pflash01,property=secure,value=on -global ICH9-LPC.disable_s3=1 \
+    -drive "if=pflash,format=raw,readonly=on,file=$code" \
+    -drive "if=pflash,format=raw,file=$vm/vars.fd" \
+    -smbios type=1,manufacturer=QEMU,product=DanaOS-Power-Lab \
+    "${display_args[@]}" -device qemu-xhci -device usb-tablet -nic none \
+    -rtc base=utc,clock=host -no-reboot -boot order=d \
+    -drive "file=$iso,format=raw,media=cdrom,readonly=on"

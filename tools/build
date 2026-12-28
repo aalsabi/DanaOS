@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-release}" in --help|-h) echo 'tools/build [debug|release]'; exit;; release|debug) type=${1:-release};; *) exit 2;; esac
+tools/prepare-sdk --check
+cmake --preset "$type"
+cmake --build "build/$type" --parallel "${JOBS:-3}"

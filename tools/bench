@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+import argparse,json,time,subprocess,os,tempfile,statistics
+from pathlib import Path
+a=argparse.ArgumentParser(description='Measure wall time of the offscreen DanaShell scene, excluding compositor and boot.');a.add_argument('-n',type=int,default=30);opt=a.parse_args()
+if opt.n<1:a.error('sample count must be positive')
+with tempfile.TemporaryDirectory() as t:
+    env={**os.environ,'QT_QPA_PLATFORM':'offscreen','XDG_CONFIG_HOME':t,'HOME':t,'XDG_RUNTIME_DIR':t,'DBUS_SESSION_BUS_ADDRESS':'unix:path='+t+'/none'}
+    raw=[]
+    for i in range(opt.n):
+        start=time.perf_counter()
+        subprocess.run(['build/release/dana-shell','--snapshot',t+'/scene.png','desktop'],check=True,env=env,timeout=20,stderr=subprocess.DEVNULL)
+        raw.append(round((time.perf_counter()-start)*1000,2))
+    output=dict(scene='Qt offscreen process start + two windows + PNG + exit',ms=raw,median_ms=statistics.median(raw),p95_ms=sorted(raw)[(95*len(raw)+99)//100-1])
+    print(json.dumps(output));Path('artifacts').mkdir(exist_ok=True);Path('artifacts/bench.json').write_text(json.dumps(output)+'\n')

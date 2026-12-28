@@ -1,0 +1,31 @@
+desktop-image: "sky.png"
+title-text: ""
++ image {
+    file = "brand.png"
+    left = 50%-337
+    top = 9%
+    width = 360
+    height = 36
+}
++ image {
+    file = "note.png"
+    left = 50%-130
+    top = 100%-60
+    width = 360
+    height = 36
+}
++ boot_menu {
+    left = 50%-240
+    width = 480
+    top = 25%
+    height = 62%
+    item_color = "#9bb4d2"
+    selected_item_color = "#ffffff"
+    item_height = 38
+    item_padding = 2
+    item_spacing = 3
+    icon_width = 360
+    icon_height = 36
+    item_icon_space = 16
+    selected_item_pixmap_style = "active_*.png"
+}

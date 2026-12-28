@@ -1,0 +1,14 @@
+IMAGE-SIZE 2470903808
+68312a7f156d6fee2abda229babddb2282ba0ada690e933bf48b04f2dc90ed98  /root/qa/danaos-trust-build.iso
+DANA-IMAGE-READY
+DRIVE_FINISH_STATUS=0
+DanaOS-2026-12-28.5-amd64.iso: OK
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+danaos-1.0.0-rebuild-project.tar.gz: OK
+PASS: BIOS and UEFI boot entries and media checksums
+PASS: live kernel and initrd 7.3.8+deb13-amd64 and installed fallback kernel
+PASS: live, install, rescue, login guard, packages and matching project archives
+PASS: 112 executables, libraries, service and configuration files match local packages

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for DanaOS updates daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=45min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

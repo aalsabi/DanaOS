@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ${1:-} == --help ]];then echo 'tools/test [debug|release]';exit;fi
+mode=${1:-release}
+tools/build "$mode"
+ctest --test-dir "build/$mode" --output-on-failure
+tools/audit-deps "build/$mode"

@@ -1,0 +1,9 @@
+[Unit]
+Description=DanaOS Polkit authentication dialogs
+PartOf=dana-session.target
+
+[Service]
+ExecStart=/usr/libexec/danaos/dana-agent
+Restart=on-failure
+RestartSec=3
+Slice=session.slice

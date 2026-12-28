@@ -1,0 +1,48 @@
+#!/bin/bash
+# Create an immutable signed snapshot outside the input directory.
+set -euo pipefail
+umask 022
+[[ $# == 3 ]] || { echo "usage: tools/repository DEBS NEW-DIRECTORY SIGNING-FINGERPRINT" >&2; exit 2; }
+src=$(realpath "$1")
+out=$(realpath -m "$2")
+fpr=$3
+[[ $fpr =~ ^[0-9A-F]{40}$ && ! -e "$out" && ! -L "$out" ]]
+: "${GNUPGHOME:?Select the offline signing key directory}"
+[[ -d "$GNUPGHOME" && ! -L "$GNUPGHOME" ]]
+mkdir -p "$(dirname "$out")"
+stage=$(mktemp -d "$out.partial.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+cd "$stage"
+mkdir -p pool/main dists/stable/main/binary-amd64
+(cd "$src";sha256sum --quiet -c SHA256SUMS)
+version=
+for name in dana-apps dana-compat dana-desktop dana-lock dana-login dana-session dana-shell libdanakit1 libdanakit-dev;do
+    pkg=("$src"/"${name}_"*_amd64.deb)
+    [[ ${#pkg[@]} == 1 && -f $pkg && ! -L $pkg ]]
+    test "$(dpkg-deb -f "$pkg" Package)" = "$name"
+    test "$(dpkg-deb -f "$pkg" Architecture)" = amd64
+    v=$(dpkg-deb -f "$pkg" Version)
+    test "${version:-$v}" = "$v"
+    version=$v
+    grep -Fqx "$(sha256sum "$pkg"|cut -c1-64)  ./$(basename "$pkg")" "$src/SHA256SUMS"
+    cp "$pkg" pool/main/
+done
+index=dists/stable/main/binary-amd64/Packages
+apt-ftparchive packages pool >"$index"
+gzip -n -9 -c "$index" >"$index.gz"
+test "$(grep -c '^Package:' "$index")" = 9
+apt-ftparchive -o APT::FTPArchive::Release::Origin=DanaOS -o APT::FTPArchive::Release::Label=DanaOS \
+    -o APT::FTPArchive::Release::Codename=stable -o APT::FTPArchive::Release::Suite=stable \
+    -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Components=main \
+    -o APT::FTPArchive::Release::Version="$version" release dists/stable >Release
+mv Release dists/stable/
+gpg --batch --export "$fpr" >danaos-archive-keyring.gpg
+test -s danaos-archive-keyring.gpg
+gpg --batch --local-user "$fpr" --digest-algo SHA256 --clearsign -o dists/stable/InRelease dists/stable/Release
+gpg --batch --local-user "$fpr" --digest-algo SHA256 --armor --detach-sign -o dists/stable/Release.gpg dists/stable/Release
+gpg --batch --verify dists/stable/InRelease
+printf '%s\n' "$fpr" >FINGERPRINT
+find dists pool FINGERPRINT danaos-archive-keyring.gpg -type f -print0 |sort -z |xargs -0 sha256sum >SHA256SUMS
+chmod 755 .
+mv -T "$stage" "$out"
+trap - EXIT

@@ -1,0 +1,52 @@
+      Start 22: Native
+      Start 18: DisplayGuard
+ 1/24 Test #18: DisplayGuard .....................   Passed   18.00 sec
+      Start 24: Scenes
+ 2/24 Test #24: Scenes ...........................   Passed    9.81 sec
+      Start  8: Stability
+ 3/24 Test  #8: Stability ........................   Passed    0.28 sec
+      Start  7: LightWake
+ 4/24 Test  #7: LightWake ........................   Passed    0.30 sec
+      Start 20: VolumeRepair
+ 5/24 Test #20: VolumeRepair .....................   Passed    3.65 sec
+      Start 17: LockReady
+ 6/24 Test #17: LockReady ........................   Passed    0.63 sec
+      Start 10: AutomaticStyle
+ 7/24 Test #10: AutomaticStyle ...................   Passed    1.07 sec
+      Start 23: ExternalSDK
+ 8/24 Test #23: ExternalSDK ......................   Passed    1.66 sec
+      Start  5: FlatStyle
+ 9/24 Test  #5: FlatStyle ........................   Passed    1.03 sec
+      Start  9: Alongside
+10/24 Test  #9: Alongside ........................   Passed    0.30 sec
+      Start  6: Maintenance
+11/24 Test  #6: Maintenance ......................   Passed    0.62 sec
+      Start 11: ChromiumFrame
+12/24 Test #11: ChromiumFrame ....................   Passed    0.81 sec
+      Start 16: HiddenWireless
+13/24 Test #16: HiddenWireless ...................   Passed    0.11 sec
+      Start 19: VirtualMachineRunner
+14/24 Test #19: VirtualMachineRunner .............   Passed    0.41 sec
+      Start 21: VolumeMetadata
+15/24 Test #21: VolumeMetadata ...................   Passed    0.31 sec
+      Start 12: GtkDefaults
+16/24 Test #12: GtkDefaults ......................   Passed    0.09 sec
+      Start  4: FramePaint
+17/24 Test  #4: FramePaint .......................   Passed    0.07 sec
+      Start  3: ResumeScanout
+18/24 Test  #3: ResumeScanout ....................   Passed    0.00 sec
+      Start  1: ColorScheme
+19/24 Test  #1: ColorScheme ......................   Passed    0.01 sec
+      Start  2: Frames
+20/24 Test  #2: Frames ...........................   Passed    0.00 sec
+      Start 13: CloudSync
+21/24 Test #22: Native ...........................   Passed   52.71 sec
+      Start 14: GoogleRoundTrip
+22/24 Test #14: GoogleRoundTrip ..................   Passed    3.79 sec
+      Start 15: GoogleClient
+23/24 Test #15: GoogleClient .....................   Passed    0.43 sec
+24/24 Test #13: CloudSync ........................   Passed   22.91 sec
+
+100% tests passed, 0 tests failed out of 24
+
+Total Test time (real) =  62.12 sec

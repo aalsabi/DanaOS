@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Delver
+Name[ar]=Delver
+Exec=/usr/libexec/danaos/dana-delver %F
+Icon=app:delver
+MimeType=inode/directory;
+Categories=System;FileManager;
+Keywords=files;folders;ملفات;مجلدات;

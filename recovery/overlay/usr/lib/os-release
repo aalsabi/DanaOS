@@ -1,0 +1,8 @@
+PRETTY_NAME="DanaOS 1.0"
+NAME="DanaOS"
+VERSION_ID="1.0"
+VERSION="1.0"
+VERSION_CODENAME=trixie
+ID=danaos
+ID_LIKE=debian
+HOME_URL="https://www.debian.org/"

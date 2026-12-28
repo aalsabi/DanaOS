@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -I
+"""Activate a new non-broadcast SSID without exposing credentials in argv."""
+import json
+import re
+import subprocess
+import sys
+import uuid
+
+
+def nmcli(args, data=b''):
+    try:
+        proc = subprocess.run(['/usr/bin/nmcli', '--wait', '40', *args], input=data,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=50)
+        return proc.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def join(form, run=nmcli):
+    if not isinstance(form, dict):
+        return 2
+    name, security, password = (form.get(k) for k in ('name', 'security', 'password'))
+    if any(not isinstance(x, str) or any(c in x for c in '\r\n\0') for x in (name, security, password)):
+        return 2
+    if not 1 <= len(name.encode()) <= 32 or security not in ('wpa-psk', 'sae', 'open'):
+        return 2
+    if security == 'open':
+        if password:
+            return 2
+    elif not (1 if security == 'sae' else 8) <= len(password.encode()) <= 63:
+        if security != 'wpa-psk' or not re.fullmatch('[0-9a-fA-F]{64}', password):
+            return 2
+    key = str(uuid.uuid4())
+    create = ['connection', 'add', 'type', 'wifi', 'ifname', '*', 'con-name', name,
+              'connection.uuid', key, 'ssid', name, 'wifi.hidden', 'yes', 'connection.autoconnect', 'no']
+    activate = ['connection', 'up', 'uuid', key]
+    secret = b''
+    if security != 'open':
+        create.extend(['wifi-sec.key-mgmt', security])
+        activate.extend(['passwd-file', '/dev/stdin'])
+        secret = b'802-11-wireless-security.psk:' + password.encode() + b'\n'
+    if not run(create):
+        return 3
+    if not run(activate, secret):
+        # Only remove the profile created in this invocation. Never match by SSID.
+        return 4 if run(['connection', 'delete', 'uuid', key]) else 6
+    return 0 if run(['connection', 'modify', 'uuid', key, 'connection.autoconnect', 'yes']) else 5
+
+
+if __name__ == '__main__':
+    try:
+        result = join(json.loads(sys.stdin.buffer.read(4096)))
+    except (ValueError, TypeError):
+        result = 2
+    if result:
+        print('!hidden' + str(result))
+    sys.exit(result)

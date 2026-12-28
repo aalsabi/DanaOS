@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Utility
+Name[ar]=أداة الأقراص
+Exec=/usr/libexec/danaos/dana-disks
+Icon=app:disks
+Categories=System;Utility;

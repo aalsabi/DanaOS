@@ -1,0 +1,34 @@
+#!/bin/sh
+# The user can select a layout. All plugin and lock settings come from the system template.
+set -eu
+: "${XDG_RUNTIME_DIR:?}"
+case "${WAYLAND_DISPLAY:-}" in /*) exit 1 ;; esac
+layout=us,ara
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}/danaos/keyboard
+if [ -f "$cfg" ]; then
+    IFS= read -r choice <"$cfg" || choice=
+    case "$choice" in us,ara|ara,us|us|ara|us,fr|us,de|us,es|us,tr) layout=$choice ;; *) layout=us,ara ;; esac
+fi
+umask 077
+temp=$(mktemp "$XDG_RUNTIME_DIR/dana-wayfire.XXXXXX")
+trap 'rm -f "$temp"' EXIT
+effect=
+if [ "${DANA_VIRTUAL_DISPLAY:-}" = 1 ]; then
+    effect='/^plugins = /s/ blur / /'
+fi
+sed -e "s/^xkb_layout = .*/xkb_layout = $layout/" -e "$effect" /usr/share/danaos/wayfire.ini >"$temp"
+# Only these typed values may be inserted into the compositor input section.
+for kind in mouse touch; do
+    settings="${XDG_CONFIG_HOME:-$HOME/.config}/danaos/$kind"
+    [ -f "$settings" ] || continue
+    read -r mode natural speed extra <"$settings" || continue
+    case "$mode:$natural" in true:true|true:false|false:true|false:false) ;; *) continue ;; esac
+    case "$speed" in 0.[0-9]|-0.[0-9]|1.0|-1.0) ;; *) continue ;; esac
+    [ -z "$extra" ] || continue
+    if [ "$kind" = touch ]; then
+        sed -i -e "s/^tap_to_click = .*/tap_to_click = $mode/" -e "/^\[input\]$/a natural_scroll = $natural\ntouchpad_cursor_speed = $speed" "$temp"
+    else
+        sed -i "/^\[input\]$/a mouse_natural_scroll = $natural\nmouse_cursor_speed = $speed\nleft_handed_mode = $mode" "$temp"
+    fi
+done
+mv -fT "$temp" "$XDG_RUNTIME_DIR/dana-wayfire.ini"

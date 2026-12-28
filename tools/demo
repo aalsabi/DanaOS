@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ${1:-} == --help ]]; then echo 'tools/demo [--headless|--snapshot]';exit;fi
+tools/build
+if [[ ${1:-} == --snapshot ]];then
+ mkdir -p artifacts
+ scratch=$(mktemp -d)
+ trap 'rm -rf "$scratch"' EXIT
+ export QT_QPA_PLATFORM=offscreen HOME=$scratch/Documents XDG_RUNTIME_DIR=$scratch XDG_CONFIG_HOME=$scratch/.config DBUS_SESSION_BUS_ADDRESS=unix:path=$scratch/absent
+ mkdir -p "$HOME/Projects" "$HOME/تقارير 2026"
+ printf '%s\n' 'DanaOS' >"$HOME/plan.md"
+ printf '%s\n' 'مثال' >"$HOME/ملاحظة.txt"
+ for scene in desktop wallpaper control search notifications overview;do
+ build/release/dana-shell --snapshot "artifacts/$scene.png" "$scene"
+ done
+else exec tools/run-nested "$@";fi

@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=DanaOS XDG_SESSION_DESKTOP=dana QT_QPA_PLATFORM=wayland
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- /usr/bin/dana-session
+fi
+state=${XDG_STATE_HOME:-$HOME/.local/state}/danaos
+mkdir -p -m 700 "$state"
+if [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" ]; then
+    xdg-user-dirs-update || :
+fi
+[ -e /dev/dri/renderD128 ] || export WLR_RENDERER_ALLOW_SOFTWARE=1
+# Always load the distribution lock plugin and the matching compositor bridge.
+# Non-accelerated QEMU scanout can leave stale tiles below translucent layers.
+# Serialize llvmpipe draws on VirtIO without changing physical GPU defaults.
+for driver in /sys/class/drm/card[0-9]*/device/driver; do
+    case "$(readlink "$driver" || :)" in
+        */virtio_gpu|*/virtio-pci)
+            export DANA_VIRTUAL_DISPLAY=1 LP_NUM_THREADS=0
+            break ;;
+    esac
+done
+if [ -r /usr/lib/danaos/display-env ]; then . /usr/lib/danaos/display-env; fi
+code=0
+/usr/bin/dana-keymap
+if [ -r /usr/share/danaos/gtk/defaults ]; then . /usr/share/danaos/gtk/defaults; fi
+# Ask Firefox for its toolkit titlebar without changing profile preferences.
+export MOZ_GTK_TITLEBAR_DECORATION=${MOZ_GTK_TITLEBAR_DECORATION-none}
+ui=${XDG_CONFIG_HOME:-$HOME/.config}/DanaOS/Desktop.ini
+if [ -r "$ui" ]; then
+    if grep -qx dark=true "$ui"; then export DANA_FRAME_DARK=1; fi
+    if grep -qx arabic=true "$ui"; then export DANA_FRAME_RTL=1; fi
+    if grep -qx increaseContrast=true "$ui"; then export DANA_FRAME_CONTRAST=1; fi
+fi
+export DANA_DESKTOP_SESSION=1
+/usr/bin/wayfire -c "$XDG_RUNTIME_DIR/dana-wayfire.ini" || code=$?
+systemctl --user stop dana-session.target 2>/dev/null || :
+exit "$code"

@@ -1,0 +1,35 @@
+# Sourced by DanaOS at login. Overlay schema defaults in the session runtime
+# directory only. Existing dconf choices still take priority over defaults.
+dana_gtk_defaults() {
+    [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -z "${GTK_THEME:-}" ] &&
+        [ -z "${GSETTINGS_SCHEMA_DIR:-}" ] || return 0
+    ui=${XDG_CONFIG_HOME:-$HOME/.config}/DanaOS/Desktop.ini
+    variant=light
+    appearance=default
+    if [ -r "$ui" ]; then
+        grep -qx 'increaseContrast=true' "$ui" && return 0
+        if grep -qx 'dark=true' "$ui"; then
+            variant=dark
+            appearance=prefer-dark
+        fi
+    fi
+    schema_dir=$(mktemp -d "$XDG_RUNTIME_DIR/dana-gtk.XXXXXX") || return 0
+    for name in org.gnome.desktop.enums.xml org.gnome.desktop.interface.gschema.xml org.gnome.desktop.wm.preferences.gschema.xml; do
+        source_file=/usr/share/glib-2.0/schemas/$name
+        [ -r "$source_file" ] && ln -s "$source_file" "$schema_dir/" || return 0
+    done
+    cat >"$schema_dir/99-dana.gschema.override" <<INI
+[org.gnome.desktop.interface]
+gtk-theme='DanaOS'
+font-name='Inter 10'
+color-scheme='$appearance'
+[org.gnome.desktop.wm.preferences]
+button-layout='close,minimize,maximize:'
+INI
+    if glib-compile-schemas --strict "$schema_dir"; then
+        export GSETTINGS_SCHEMA_DIR="$schema_dir"
+        export XDG_CONFIG_DIRS="/usr/share/danaos/gtk/$variant:${XDG_CONFIG_DIRS:-/etc/xdg}"
+    fi
+}
+dana_gtk_defaults
+unset -f dana_gtk_defaults

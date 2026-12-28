@@ -1,0 +1,7 @@
+Package: dana-apps dana-compat dana-desktop dana-lock dana-login dana-session dana-shell libdanakit1 libdanakit-dev
+Pin: release o=DanaOS
+Pin-Priority: 700
+
+Package: *
+Pin: release o=DanaOS
+Pin-Priority: -1

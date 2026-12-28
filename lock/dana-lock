@@ -1,0 +1,17 @@
+#!/bin/sh
+# swaylock authenticates via PAM and negotiates the compositor lock directly.
+set -eu
+: "${WAYLAND_DISPLAY:?a Wayland session is required}"
+case ${1:-} in -f) set -- -f ;; "") set -- ;; *) exit 2 ;; esac
+# systemd joins concurrent requests and waits for swaylock's ready event.
+# A nested compositor must not lock the outer display instead.
+case ${XDG_SESSION_ID:-} in
+    ""|*[!a-zA-Z0-9_]*) ;;
+    *)
+        if systemctl --user show-environment 2>/dev/null | grep -Fqx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" &&
+           systemctl --user start "dana-lock@$XDG_SESSION_ID.service" &&
+           systemctl --user is-active --quiet "dana-lock@$XDG_SESSION_ID.service"; then
+            exit 0
+        fi ;;
+esac
+exec /usr/bin/swaylock "$@" --color 202c50 --indicator-caps-lock --show-failed-attempts --ignore-empty-password --ring-color 83bff4 --key-hl-color f0ae81 --inside-color 263256

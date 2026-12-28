@@ -1,0 +1,44 @@
+#!/bin/sh
+set -u
+export QT_QPA_PLATFORM=wayland
+if [ "${DANA_DEMO:-0}" = 1 ]; then
+ dana-delver "$HOME/Documents" &
+ dana-notes &
+else
+ # Only export variables the compositor supplied. Xwayland is optional.
+ set -- WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORM
+ [ -z "${XDG_SESSION_ID:-}" ] || set -- "$@" XDG_SESSION_ID
+ [ -z "${MOZ_GTK_TITLEBAR_DECORATION:-}" ] || set -- "$@" MOZ_GTK_TITLEBAR_DECORATION
+ [ -z "${GSETTINGS_SCHEMA_DIR:-}" ] || set -- "$@" GSETTINGS_SCHEMA_DIR
+ [ -z "${XDG_CONFIG_DIRS:-}" ] || set -- "$@" XDG_CONFIG_DIRS
+ [ -z "${DISPLAY:-}" ] || set -- "$@" DISPLAY
+ [ -z "${XAUTHORITY:-}" ] || set -- "$@" XAUTHORITY
+ if dbus-update-activation-environment --systemd "$@" &&
+    systemctl --user start dana-session.target; then
+    :
+ else
+    dbus-update-activation-environment "$@" || :
+    /usr/libexec/danaos/dana-agent &
+    /usr/libexec/danaos/dana-idle &
+ fi
+ for app in delver notes settings software disks; do
+    entry="${XDG_CONFIG_HOME:-$HOME/.config}/danaos/login/dana-option-$app.desktop"
+    if [ -f "$entry" ] && [ ! -L "$entry" ] && grep -Fqx "Exec=dana-$app" "$entry"; then
+        "/usr/bin/dana-$app" &
+    fi
+ done
+ if [ ! -f "${XDG_STATE_HOME:-$HOME/.local/state}/danaos/welcome-done" ]; then
+    dana-settings welcome &
+ fi
+fi
+case "$WAYLAND_DISPLAY" in /*) display=$WAYLAND_DISPLAY ;; *) display=$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ;; esac
+delay=1
+while [ -S "$display" ]; do
+ started=$(cut -d. -f1 /proc/uptime)
+ /usr/bin/dana-shell
+ now=$(cut -d. -f1 /proc/uptime)
+ if [ "$((now-started))" -ge 15 ]; then delay=1; fi
+ [ -S "$display" ] || break
+ sleep "$delay"
+ if [ "$delay" -lt 8 ]; then delay=$((delay*2)); fi
+done

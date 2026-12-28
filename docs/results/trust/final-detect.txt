@@ -1,0 +1,7 @@
+NAME        SIZE FSTYPE
+nvme0n1      24G 
+├─nvme0n1p1   1G vfat
+├─nvme0n1p2  16M 
+└─nvme0n1p3   3G ntfs
+WINDOWS_DETECTED
+MOUNTED_REJECTED

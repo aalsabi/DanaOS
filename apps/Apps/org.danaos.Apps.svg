@@ -1,0 +1,30 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="base" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#328fff"/>
+      <stop offset="1" stop-color="#4831a8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".08" r=".83">
+      <stop stop-color="#fff" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="shape" d="M32 1.5C57 1.5 62.5 5 62.5 32S57 62.5 32 62.5S1.5 59 1.5 32S7 1.5 32 1.5Z"/>
+    <g id="cell">
+      <rect y="1" width="12" height="12" rx="3.8" fill="#121445" opacity=".26"/>
+      <rect width="12" height="12" rx="3.8"/>
+      <rect x="2" y=".6" width="8" height="1" rx=".5" fill="#fff" opacity=".58"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" fill="url(#base)"/>
+  <use xlink:href="#shape" fill="url(#glow)" stroke="#fff" stroke-opacity=".4"/>
+  <use xlink:href="#shape" transform="translate(1.5 1.5) scale(.953)" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width=".85"/>
+  <use xlink:href="#cell" x="12" y="12" fill="#ff696e"/>
+  <use xlink:href="#cell" x="26" y="12" fill="#ffcf52"/>
+  <use xlink:href="#cell" x="40" y="12" fill="#58df90"/>
+  <use xlink:href="#cell" x="12" y="26" fill="#5edafa"/>
+  <use xlink:href="#cell" x="26" y="26" fill="#f9fcfe"/>
+  <use xlink:href="#cell" x="40" y="26" fill="#ef7bce"/>
+  <use xlink:href="#cell" x="12" y="40" fill="#e4a7ff"/>
+  <use xlink:href="#cell" x="26" y="40" fill="#8fb0ff"/>
+  <use xlink:href="#cell" x="40" y="40" fill="#67e0dd"/>
+</svg>

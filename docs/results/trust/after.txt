@@ -1,0 +1,15 @@
+7.3.8+deb13-amd64
+none [integrity] confidentiality
+Y
+[s2idle]
+SecureBoot enabled
+/usr/lib/danaos/rtc/7.3.8+deb13-amd64/dana_rtc.der is already enrolled
+status=1
+Dec 28 00:07:16 localhost.localdomain kernel: integrity: Loading X.509 certificate: UEFI:MokListRT (MOKvar table)
+Dec 28 00:07:16 localhost.localdomain kernel: integrity: Loading X.509 certificate: UEFI:MokListRT (MOKvar table)
+Dec 28 00:07:16 localhost.localdomain kernel: integrity: Loaded X.509 cert 'DanaOS QEMU RTC development: 8b219e5151827e8fe8846ddddd602103b6c98ec3'
+live
+O
+NextElapseUSecRealtime=Mon 2026-12-28 00:08:42 UTC
+WakeSystem=yes
+Mon Dec 28 12:07:42 AM UTC 2026

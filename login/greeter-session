@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+export HOME=/var/lib/danaos/greeter XDG_SESSION_TYPE=wayland
+[ -e /dev/dri/renderD128 ] || export WLR_RENDERER_ALLOW_SOFTWARE=1
+if [ -r /usr/lib/danaos/display-env ]; then . /usr/lib/danaos/display-env; fi
+export QT_QPA_PLATFORM=wayland DANA_GREETER_PID=$$
+exec /usr/bin/wayfire -c /usr/share/danaos/greeter.ini

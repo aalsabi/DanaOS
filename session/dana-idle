@@ -1,0 +1,19 @@
+#!/bin/sh
+# Keep the ten-minute lock independent of preferences. A shorter delay takes
+# effect on the next idle cycle without restarting the sleep inhibitor.
+set -eu
+if [ "$#" -eq 0 ]; then
+    exec /usr/bin/swayidle -w \
+        timeout 60 '/usr/libexec/danaos/dana-idle 1' \
+        timeout 120 '/usr/libexec/danaos/dana-idle 2' \
+        timeout 300 '/usr/libexec/danaos/dana-idle 5' \
+        timeout 600 '/usr/bin/dana-lock -f' \
+        before-sleep '/usr/bin/dana-lock -f' \
+        after-resume '/usr/bin/dana-lock -f' \
+        lock '/usr/bin/dana-lock -f'
+fi
+case "$1" in 1|2|5) ;; *) exit 2 ;; esac
+settings=${XDG_CONFIG_HOME:-$HOME/.config}/DanaOS/Desktop.ini
+if [ -f "$settings" ] && [ -r "$settings" ] && grep -Fxq "idleLockMinutes=$1" "$settings"; then
+    exec /usr/bin/dana-lock -f
+fi

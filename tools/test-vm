@@ -1,0 +1,85 @@
+#!/bin/bash
+set -euo pipefail
+if [[ $# == 0 || $1 == --help ]];then
+    echo 'tools/test-vm FILE.iso  (UEFI with a new, empty virtual disk)'
+    echo 'Append --lab to add user-mode networking and an empty virtual USB after installation.'
+    echo 'Use --virtio for one offline VirtIO output after installation of the Displays image.'
+    echo 'Use --lab-triple for two VirtIO cards with three heads after installation of the Displays image.'
+    echo 'Use --lab-dual for two virtual outputs on a single VirtIO card after installation.'
+    echo 'Use --live-light for a diskless offline live guest with s2idle, battery and RTC wake (iasl).'
+    echo 'Use --lab-power for an offline test battery and a VirtIO display after installation (iasl).'
+    exit 0
+fi
+[[ -f $1 && -r $1 ]] || { echo 'Expected a readable ISO file.' >&2; exit 1; }
+[[ $# == 1 || ( $# == 2 && ( $2 == --virtio || $2 == --lab || $2 == --lab-dual || $2 == --lab-triple || $2 == --lab-power || $2 == --live-light ) ) ]] || exit 2
+project=$(cd "$(dirname "$0")/.." && pwd)
+source "$project/tools/virtio-display"
+iso=$(realpath -- "$1")
+command -v qemu-system-x86_64 >/dev/null
+firmware=${DANA_OVMF_DIR:-/usr/share/OVMF}
+ovmf=$firmware/OVMF_CODE_4M.fd
+test -f "$ovmf"
+mkdir -p .work
+vm=$(mktemp -d .work/vm.XXXXXX)
+cp "$firmware/OVMF_VARS_4M.fd" "$vm/vars.fd"
+if [[ ${2:-} == --lab-power || ${2:-} == --live-light ]];then
+    command -v iasl >/dev/null || { echo "The optional battery test needs iasl." >&2; exit 1; }
+    iasl -p "$vm/battery" "$project/tests/power/battery.asl"
+    test -f "$vm/battery.aml"
+fi
+
+# Keep the installer on Standard VGA. Only change adapters after shutdown.
+args=(-rtc base=utc,clock=host -no-user-config -machine q35,accel=kvm:tcg -cpu max -m 4096 -smp 2
+      -drive "if=pflash,format=raw,readonly=on,file=$ovmf"
+      -drive "if=pflash,format=raw,file=$vm/vars.fd"
+      -display gtk)
+if [[ ${2:-} == --live-light ]];then
+    display_args=()
+    dana_gpu virtio-gpu-pci vgpu gport 2 max_outputs=1,xres=1280,yres=800
+    exec qemu-system-x86_64 "${args[@]}" -machine hpet=off -global ICH9-LPC.disable_s3=1 \
+        -vga none "${display_args[@]}" -acpitable "file=$vm/battery.aml" \
+        -smbios type=1,manufacturer=QEMU,product=DanaOS-Power-Lab \
+        -nic none -no-reboot -boot order=d -cdrom "$iso"
+fi
+qemu-img create -f qcow2 "$vm/test.qcow2" 32G
+args+=(-drive "file=$vm/test.qcow2,format=qcow2,if=virtio")
+echo "Temporary VM at $vm. Only a newly allocated virtual disk is connected."
+qemu-system-x86_64 "${args[@]}" -vga std -nic none -no-reboot -boot order=d -cdrom "$iso"
+read -r -p 'Boot the installed test disk without the ISO? [y/N] ' answer
+if [[ $answer == y ]];then
+    display_args=()
+    case ${2:-} in
+        --lab-dual|--lab-triple)
+            dana_gpu virtio-gpu-pci vgpu gport 2 max_outputs=2,xres=1280,yres=800
+            if [[ "$2" == --lab-triple ]];then
+                dana_gpu virtio-gpu-pci vgpu2 gport2 3 max_outputs=1,xres=1024,yres=768
+                args+=(-smbios type=1,manufacturer=QEMU,product=DanaOS-QEMU-Triple)
+            else
+                args+=(-smbios type=1,manufacturer=QEMU,product=DanaOS-QEMU-Dual)
+            fi ;;
+        --virtio|--lab-power)
+            dana_gpu virtio-gpu-pci vgpu gport 2 max_outputs=1,xres=1280,yres=800
+            args+=(-monitor stdio) ;;
+    esac
+    if (( ${#display_args[@]} ));then
+        # Route RTC alarms directly to IRQ8 in the installed guest. Keep
+        # the installer on the default chipset and graphics configuration.
+        args+=(-machine hpet=off -vga none "${display_args[@]}")
+    else
+        args+=(-vga std)
+    fi
+    if [[ ${2:-} == --lab-power ]];then
+        args+=(-acpitable "file=$vm/battery.aml" -smbios type=1,manufacturer=QEMU,product=DanaOS-Power-Lab -nic none)
+    elif [[ ${2:-} == --lab* ]];then
+        truncate -s 640M "$vm/usb.raw"
+        args+=(-nic user,model=virtio-net-pci -device qemu-xhci -monitor stdio
+              -audiodev none,id=silent -device ich9-intel-hda,id=ich
+              -device hda-duplex,bus=ich.0,audiodev=silent -device usb-audio,audiodev=silent
+              -drive "file=$vm/usb.raw,if=none,format=raw,id=labusb"
+              -device usb-storage,drive=labusb,removable=on,serial=DANA-QA-USB)
+        echo 'Lab guest has NAT and a blank 640 MiB virtual USB. Use system_wakeup at the QEMU prompt after sleep.'
+    else
+        args+=(-nic none)
+    fi
+    qemu-system-x86_64 "${args[@]}" -boot order=c
+fi

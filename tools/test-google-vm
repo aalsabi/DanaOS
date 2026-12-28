@@ -1,0 +1,105 @@
+#!/bin/bash
+# A diskless live session. Do not share the host's home, agents, credentials or clipboard.
+set -euo pipefail
+umask 077
+if (( $# < 1 || $# > 2 )) || [[ $# == 2 && $2 != --preflight ]]; then
+    echo 'Usage: tools/test-google-vm LIVE.iso [--preflight]' >&2
+    exit 2
+fi
+iso=$(realpath "$1")
+test -f "$iso"
+project=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$project/.work"
+lab=$(mktemp -d "$project/.work/google.XXXXXXXX")
+echo "Lab $lab"
+cd "$lab"
+mkdir -p extra/scripts/init-bottom extra/drive-test
+xorriso -osirrox on -indev "$iso" -extract /live/vmlinuz kernel -extract /live/initrd.img initrd >extract.log 2>&1
+unmkinitramfs initrd unpacked
+order=unpacked/scripts/init-bottom/ORDER
+test -f "$order" || order=unpacked/main/scripts/init-bottom/ORDER
+cp "$order" extra/scripts/init-bottom/ORDER
+cat >>extra/scripts/init-bottom/ORDER <<'ORDER'
+
+if grep -qw dana.google_test /proc/cmdline && [ -d /run/live/medium ] && [ -f "$rootmnt/usr/libexec/danaos/dana-cloud" ]; then
+    if ! cmp -s /drive-test/dana-cloud "$rootmnt/usr/libexec/danaos/dana-cloud"; then
+        cp /drive-test/dana-cloud "$rootmnt/usr/libexec/danaos/dana-cloud"
+    fi
+    cp /drive-test/google-live.py "$rootmnt/usr/local/bin/dana-test-drive"
+    cp /drive-test/start "$rootmnt/usr/local/bin/dana-start-test"
+    chmod 755 "$rootmnt/usr/libexec/danaos/dana-cloud" "$rootmnt/usr/local/bin/dana-test-drive" "$rootmnt/usr/local/bin/dana-start-test"
+    mkdir -p "$rootmnt/etc/udev/rules.d"
+    cp /drive-test/99-dana-lab.rules "$rootmnt/etc/udev/rules.d/"
+    sed -i 's|dana-settings welcome \&|/usr/local/bin/dana-start-test \&|' "$rootmnt/usr/bin/dana-shell-supervisor"
+fi
+ORDER
+cp "$project/session/dana-cloud" "$project/tests/google-live.py" extra/drive-test/
+cat >extra/drive-test/99-dana-lab.rules <<'RULE'
+SUBSYSTEM=="virtio-ports", ATTR{name}=="org.danaos.result", MODE="0622", SYMLINK+="virtio-ports/org.danaos.result"
+RULE
+cat >extra/drive-test/start <<'START'
+#!/bin/sh
+for i in 1 2 3 4 5;do test -w /dev/virtio-ports/org.danaos.result && break;sleep 1;done
+if grep -qw dana.no_auth /proc/cmdline;then
+    /usr/local/bin/dana-test-drive --fixture >/dev/virtio-ports/org.danaos.result 2>&1
+else
+    exec foot --title="DanaOS - Google Drive" /usr/local/bin/dana-test-drive
+fi
+START
+(cd extra;find . -print0|cpio --null -o --owner=0:0 -H newc --quiet) >lab.cpio
+cat initrd >ramdisk
+truncate -s %4 ramdisk
+cat lab.cpio >>ramdisk
+args=(-display gtk,gl=off -netdev user,id=n0 -device virtio-net-pci,netdev=n0,romfile=)
+extra=""
+serial=none
+if [[ ${2:-} == --preflight ]];then
+    args=(-display none -nic none)
+    extra="dana.no_auth console=ttyS0,115200"
+    serial=file:preflight.log
+fi
+# Use private locations for QEMU's own display caches.
+mkdir -m700 host
+export HOME=$lab/host XDG_CACHE_HOME=$lab/host/cache XDG_CONFIG_HOME=$lab/host/config
+export XDG_DATA_HOME=$lab/host/data DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
+export GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1
+unset SSH_AUTH_SOCK
+fw=()
+if [[ -n ${DANA_FIRMWARE:-} ]]; then
+ fw=(-L "$DANA_FIRMWARE/qemu" -bios "$DANA_FIRMWARE/seabios/bios-256k.bin")
+fi
+: >result
+echo "Status $lab/result"
+source "$project/tools/virtio-display"
+display_args=()
+dana_gpu virtio-vga vgpu gport 2 romfile=,xres=1160,yres=740
+run_vm() {
+exec qemu-system-x86_64 -nodefaults -no-user-config -name DanaOS-Google-Lab \
+    -machine q35,accel=kvm -rtc base=utc,clock=host -cpu host -m 4608 -smp 4 -no-reboot -monitor none -serial "$serial" \
+    -smbios type=1,manufacturer=QEMU,product=DanaOS-Google-Lab \
+    "${fw[@]}" "${display_args[@]}" \
+    -device qemu-xhci -device usb-tablet -device virtio-serial-pci,romfile= \
+    -chardev file,path="$lab/result",id=report -device virtserialport,chardev=report,name=org.danaos.result \
+    -drive "file=$iso,format=raw,media=cdrom,readonly=on" -kernel kernel -initrd ramdisk \
+    -append "boot=live components username=dana hostname=danaos locales=en_US.UTF-8 quiet dana.google_test $extra" "${args[@]}"
+
+}
+if [[ ${2:-} == --preflight ]]; then
+    run_vm &
+    vm=$!
+    trap 'kill "$vm" 2>/dev/null || :; wait "$vm" || :' EXIT
+    for i in {1..150}; do
+        if grep -qx FIXTURE_OK result; then
+            grep -qx VERIFIED_BOTH_DIRECTIONS result
+            grep -qx VERIFIED_NO_REPEATS result
+            grep -qx TEST_FOLDER_CLEANED result
+            echo 'PASS offline Google Drive fixture'
+            exit 0
+        fi
+        kill -0 "$vm" 2>/dev/null || break
+        sleep 1
+    done
+    echo 'Preflight failed. See the result and preflight.log files in the lab directory.' >&2
+    exit 1
+fi
+run_vm

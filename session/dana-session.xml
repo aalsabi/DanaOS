@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+  <plugin name="dana-session">
+    <_short>DanaOS session</_short>
+    <_long>Publishes window state and routes authorized desktop commands while input is available.</_long>
+    <category>Desktop</category>
+  </plugin>
+</wayfire>

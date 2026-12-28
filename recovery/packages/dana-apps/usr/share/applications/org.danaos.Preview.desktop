@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DanaPreview
+Name[ar]=المعاينة
+Exec=/usr/libexec/danaos/dana-preview %F
+Icon=app:preview
+MimeType=application/pdf;image/png;image/jpeg;image/gif;image/webp;image/bmp;image/svg+xml;
+Categories=Graphics;Viewer;
+Keywords=pdf;image;photo;صور;

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Supply a key outside the source tree. No key enrollment or module loading.
+set -euo pipefail
+dir=$(realpath "${1:?RTC artifact directory}")
+sign=$(realpath "${2:?Kernel sign-file tool}")
+key=$(realpath "${3:?Private signing key}")
+cert=$(realpath "${4:?Public DER certificate}")
+test ! -L "$dir/dana_rtc.ko"
+test -s "$dir/dana_rtc.ko"
+if tail -c 28 "$dir/dana_rtc.ko" | grep -aFxq "~Module signature appended~"; then exit 1; fi
+tmp=$(mktemp -d "$dir/.sign.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+openssl x509 -inform der -in "$cert" -noout -checkend 0
+"$sign" sha256 "$key" "$cert" "$dir/dana_rtc.ko" "$tmp/dana_rtc.ko"
+# Check the actual signed content with the public cert before shipping.
+python3 - "$tmp" "$cert" <<'PY'
+import pathlib,subprocess,sys
+p=pathlib.Path(sys.argv[1])
+b=(p/'dana_rtc.ko').read_bytes()
+marker=b'~Module signature appended~\n'
+assert b.endswith(marker)
+header=b[:-len(marker)]
+n=int.from_bytes(header[-4:],'big')
+assert 0<n<len(header)-12
+(p/'module').write_bytes(header[:-12-n])
+(p/'signature').write_bytes(header[-12-n:-12])
+subprocess.run(['openssl','x509','-inform','der','-in',sys.argv[2],'-out',p/'cert'],check=True)
+subprocess.run(['openssl','cms','-verify','-binary','-inform','DER','-in',p/'signature',
+                '-certfile',p/'cert','-content',p/'module','-noverify','-out','/dev/null'],check=True)
+PY
+install -m644 "$cert" "$dir/dana_rtc.der"
+install -m644 "$tmp/dana_rtc.ko" "$dir/dana_rtc.ko"
+(cd "$dir";sha256sum dana_rtc.ko dana_rtc.der >SHA256SUMS)
